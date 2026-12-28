@@ -8,8 +8,8 @@ import { Icon } from './Icon';
 // Always an icon and a word, so the meaning never depends on colour alone.
 export const statuses = {
   paid: { word: 'Paid', icon: 'check', tone: 'landed' },
-  partPaid: { word: 'Part paid', icon: 'alert', tone: 'warn' },
-  notMatched: { word: 'Not matched', icon: 'clock', tone: 'text' },
+  part_paid: { word: 'Part paid', icon: 'alert', tone: 'warn' },
+  not_matched: { word: 'Not matched', icon: 'clock', tone: 'text' },
 } as const;
 
 export type PaymentStatus = keyof typeof statuses;

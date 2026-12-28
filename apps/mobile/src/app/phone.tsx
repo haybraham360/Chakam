@@ -18,6 +18,7 @@ const WAIT_SECONDS = 30;
 export default function Phone() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
+  const [filledIn, setFilledIn] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [wait, setWait] = useState(0);
   const [phoneError, setPhoneError] = useState<string>();
@@ -38,8 +39,9 @@ export default function Phone() {
     setPhoneError(undefined);
     setCodeError(undefined);
     try {
-      await requestCode(parsed.data);
-      setCode('');
+      const testCode = await requestCode(parsed.data);
+      setCode(testCode ?? '');
+      setFilledIn(testCode !== undefined);
       setCodeSent(true);
       setWait(WAIT_SECONDS);
     } catch (error) {
@@ -99,6 +101,11 @@ export default function Phone() {
         )}
       </View>
 
+      {codeSent && filledIn && (
+        <AppText style={styles.wait}>
+          This is a test, so no text is sent. We filled in the code for you. Tap Continue.
+        </AppText>
+      )}
       {codeSent && wait > 0 && (
         <AppText tone="muted" style={styles.wait}>
           Send a new code in 0:{String(wait).padStart(2, '0')}

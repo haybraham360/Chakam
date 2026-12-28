@@ -99,6 +99,14 @@ export async function endSession(pool: Pool, token: string) {
   if (session) await endChain(db, session.chainId);
 }
 
+/** Checks the signature and the time limit. Gives the sign-in it belongs to, which may have ended. */
+export async function readToken(config: Config, token: string): Promise<string | undefined> {
+  return jwtVerify<{ chain: string }>(token, secret(config), { algorithms: ['HS256'] }).then(
+    ({ payload }) => payload.chain,
+    () => undefined,
+  );
+}
+
 /**
  * Who is asking? The signature alone is not enough: it stays valid for 15 minutes, and someone who
  * signs out or is removed must be stopped at once. So we also check that the session is still open.
@@ -106,18 +114,13 @@ export async function endSession(pool: Pool, token: string) {
 export async function requireUser(pool: Pool, config: Config, request: FastifyRequest) {
   const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
   if (!token) throw signedOut();
-  const claims = await jwtVerify<{ chain: string }>(token, secret(config), {
-    algorithms: ['HS256'],
-  }).then(
-    ({ payload }) => payload,
-    () => undefined,
-  );
-  if (!claims) throw signedOut();
+  const chainId = await readToken(config, token);
+  if (!chainId) throw signedOut();
 
   const [open] = await drizzle(pool)
     .select({ userId: sessions.userId })
     .from(sessions)
-    .where(and(eq(sessions.chainId, claims.chain), isNull(sessions.endedAt)))
+    .where(and(eq(sessions.chainId, chainId), isNull(sessions.endedAt)))
     .limit(1);
   if (!open) throw signedOut();
   return { userId: open.userId };

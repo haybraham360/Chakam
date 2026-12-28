@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { PgBoss } from 'pg-boss';
 
 import { causeOf } from './errors';
+import type { Announce } from './modules/payments/live';
 import { processEvent, processWaitingEvents } from './modules/payments/process';
 import { finishPendingShops } from './modules/shops/shops';
 import type { AccountProvider, WebhookProviders } from './providers/types';
@@ -11,6 +12,7 @@ type Options = {
   pool: Pool;
   providers: WebhookProviders;
   accounts: AccountProvider;
+  announce: Announce;
   log: FastifyBaseLogger;
 };
 
@@ -21,10 +23,10 @@ const PROCESS_EVENT = 'process-event';
  * Background work. pg-boss keeps its queue in our PostgreSQL, so jobs survive a restart, and with
  * several servers each job still runs on only one of them.
  */
-export async function startJobs({ pool, providers, accounts, log }: Options) {
+export async function startJobs({ pool, providers, accounts, announce, log }: Options) {
   const sweepers = {
     'finish-pending-shops': () => finishPendingShops(pool, accounts, log),
-    'process-waiting-events': () => processWaitingEvents(pool, providers, log),
+    'process-waiting-events': () => processWaitingEvents(pool, providers, log, announce),
   };
 
   const boss = new PgBoss({ db: { executeSql: (text, values) => pool.query(text, values) } });
@@ -44,7 +46,7 @@ export async function startJobs({ pool, providers, accounts, log }: Options) {
     { pollingIntervalSeconds: 0.5, batchSize: 20 },
     async (jobs) => {
       for (const { data } of jobs) {
-        await processEvent(pool, providers, data.eventId).catch((error) =>
+        await processEvent(pool, providers, data.eventId, announce).catch((error) =>
           log.error({ err: causeOf(error), eventId: data.eventId }, 'Left for the sweeper'),
         );
       }

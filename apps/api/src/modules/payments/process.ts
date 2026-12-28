@@ -9,16 +9,23 @@ import { causeOf } from '../../errors';
 import { getAccounts } from '../../ledger/accounts';
 import { paymentReceived } from '../../ledger/movements';
 import { postTransaction } from '../../ledger/postTransaction';
+import type { Announce } from './live';
 import type { ReceivedPayment, WebhookProviders } from '../../providers/types';
 
 type Outcome = Pick<typeof providerEvents.$inferInsert, 'status' | 'note'>;
+type NewPayment = { id: string; shopId: string; amountKobo: number };
 
 /**
  * Turns one saved event into money. Everything happens in one database transaction, so a crash at
  * any point leaves the event as `received`, with nothing half saved.
  */
-export async function processEvent(pool: Pool, providers: WebhookProviders, eventId: string) {
-  await withTransaction(pool, async (tx) => {
+export async function processEvent(
+  pool: Pool,
+  providers: WebhookProviders,
+  eventId: string,
+  announce: Announce,
+) {
+  const payment = await withTransaction(pool, async (tx) => {
     const db = drizzle(tx);
     // Take the event. If another worker has it, or it is finished, there is nothing to do.
     const [event] = await db
@@ -26,13 +33,13 @@ export async function processEvent(pool: Pool, providers: WebhookProviders, even
       .from(providerEvents)
       .where(and(eq(providerEvents.id, eventId), eq(providerEvents.status, 'received')))
       .for('update', { skipLocked: true });
-    if (!event) return;
+    if (!event) return undefined;
 
     const provider = providers[event.provider];
     if (!provider) throw new Error(`No provider called ${event.provider}`);
     const message = provider.readWebhook(Buffer.from(event.rawBody, 'utf8'));
 
-    const outcome: Outcome =
+    const { payment, ...outcome }: Outcome & { payment?: NewPayment } =
       message.kind === 'payment_received'
         ? await recordPayment(tx, db, event.provider, message.payment)
         : { status: 'ignored' };
@@ -40,7 +47,14 @@ export async function processEvent(pool: Pool, providers: WebhookProviders, even
       .update(providerEvents)
       .set({ ...outcome, processedAt: new Date() })
       .where(eq(providerEvents.id, eventId));
+    return payment;
   });
+  if (!payment) return;
+
+  // Out here, because the money is only certain once the transaction has committed. Told any
+  // earlier, a phone could show money that was then rolled back.
+  const { id: paymentId, shopId, amountKobo } = payment;
+  await announce(shopId, { type: 'payment.received', paymentId, amountKobo });
 }
 
 async function recordPayment(
@@ -48,7 +62,7 @@ async function recordPayment(
   db: NodePgDatabase,
   provider: string,
   { accountNumber, ...payment }: ReceivedPayment,
-): Promise<Outcome> {
+): Promise<Outcome & { payment?: NewPayment }> {
   const [account] = await db
     .select({ shopId: virtualAccounts.shopId })
     .from(virtualAccounts)
@@ -77,7 +91,7 @@ async function recordPayment(
     // References are only unique for each provider.
     reference: `${provider}:${payment.providerRef}`,
   });
-  return { status: 'done' };
+  return { status: 'done', payment: { id: saved.id, shopId, amountKobo: payment.amountKobo } };
 }
 
 /** The sweeper. Runs every minute and finishes anything that was saved but never processed. */
@@ -85,6 +99,7 @@ export async function processWaitingEvents(
   pool: Pool,
   providers: WebhookProviders,
   log: FastifyBaseLogger,
+  announce: Announce,
 ) {
   const waiting = await drizzle(pool)
     .select({ id: providerEvents.id })
@@ -94,7 +109,7 @@ export async function processWaitingEvents(
     .limit(500);
   for (const { id } of waiting) {
     try {
-      await processEvent(pool, providers, id);
+      await processEvent(pool, providers, id, announce);
     } catch (error) {
       log.error({ err: causeOf(error), eventId: id }, 'Could not process an event yet');
     }

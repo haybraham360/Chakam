@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -29,7 +29,7 @@ export function devRoutes(app: FastifyInstance, { simulator }: { simulator: Simu
 
   app.post('/dev/simulate-payment', async (request, reply) => {
     const { duplicate, delaySeconds, badSignature, ...payment } = parse(paymentBody, request.body);
-    const reference = `sim_${randomUUID()}`;
+    const reference = `SIM-${randomBytes(6).toString('hex').toUpperCase()}`;
 
     // Goes through the real webhook route, signature check and all.
     const deliver = async () => {

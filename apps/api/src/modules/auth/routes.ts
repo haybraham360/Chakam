@@ -1,11 +1,11 @@
-import { codeSchema, phoneSchema, pinSchema, type SignIn } from '@chakam/shared';
+import { codeSchema, phoneSchema, pinSchema, type CodeSent, type SignIn } from '@chakam/shared';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 
-import type { Config } from '../../config';
+import { isDevelopment, type Config } from '../../config';
 import { users } from '../../db/schema';
 import { parse } from '../../errors';
 import { requestCode, useCode, type SendCode } from './codes';
@@ -31,11 +31,13 @@ const perHour = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 h
 type Options = { pool: Pool; config: Config; sendCode: SendCode };
 
 export function authRoutes(app: FastifyInstance, { pool, config, sendCode }: Options) {
-  app.post('/auth/code', perHour(30), async (request, reply) => {
+  app.post('/auth/code', perHour(30), async (request, reply): Promise<CodeSent> => {
     const { phone } = parse(codeBody, request.body);
-    await requestCode(pool, config, sendCode, phone);
+    const code = await requestCode(pool, config, sendCode, phone);
     // The same reply for everyone, so nobody can find out which numbers have an account.
-    return reply.code(202).send({ sent: true });
+    reply.code(202);
+    // No text is sent in development, so the app gets the code and fills it in.
+    return isDevelopment(config) ? { sent: true, code } : { sent: true };
   });
 
   app.post('/auth/verify', perHour(100), async (request): Promise<SignIn> => {

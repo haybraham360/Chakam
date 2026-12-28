@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
+import { LiveUpdates, type LiveOptions } from '../src/modules/payments/live';
 import { Simulator } from '../src/providers/simulator';
 import { createTestDatabase } from './database';
 
@@ -15,15 +16,17 @@ export const testConfig = (env: Record<string, string> = {}) =>
   });
 
 /** The real app on its own database. Texts are kept in `codes`, and logs in `logs`. */
-export async function createTestApp(env?: Record<string, string>) {
+export async function createTestApp(env?: Record<string, string>, liveOptions?: LiveOptions) {
   const { pool, drop } = await createTestDatabase();
   const codes: { phone: string; code: string }[] = [];
   const logs: string[] = [];
   const config = testConfig(env);
   const simulator = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET);
   let eventSaved: (eventId: string) => Promise<unknown> = async () => {};
+  const live = new LiveUpdates(pool, liveOptions);
   const app = buildApp({
     pool,
+    live,
     provider: simulator,
     config,
     onEventSaved: (eventId) => eventSaved(eventId),
@@ -69,6 +72,7 @@ export async function createTestApp(env?: Record<string, string>) {
     app,
     pool,
     simulator,
+    live,
     providers: { simulator },
     onEventSaved: (listener: typeof eventSaved) => void (eventSaved = listener),
     codes,

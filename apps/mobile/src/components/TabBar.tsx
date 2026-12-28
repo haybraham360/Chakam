@@ -7,13 +7,13 @@ import { Icon, type IconName } from './Icon';
 
 export type Tab<Key extends string> = { key: Key; label: string; icon: IconName };
 
-type Props<Key extends string> = {
+export type TabBarProps<Key extends string> = {
   tabs: readonly Tab<Key>[];
-  current: Key;
+  current: string;
   onChange: (key: Key) => void;
 };
 
-export function TabBar<Key extends string>({ tabs, current, onChange }: Props<Key>) {
+export function TabBar<Key extends string>({ tabs, current, onChange }: TabBarProps<Key>) {
   return (
     <View style={styles.bar} accessibilityRole="tablist">
       {tabs.map((tab) => {

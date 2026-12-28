@@ -1,14 +1,17 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
+import websocket from '@fastify/websocket';
 import type { Health } from '@chakam/shared';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
 
-import type { Config } from './config';
+import { isDevelopment, type Config } from './config';
 import { handleErrors } from './errors';
 import { printCode, type SendCode } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
 import { devRoutes } from './modules/dev/routes';
+import { LiveUpdates, liveRoutes } from './modules/payments/live';
+import { paymentRoutes } from './modules/payments/routes';
 import { webhookRoutes } from './modules/payments/webhooks';
 import { shopRoutes } from './modules/shops/routes';
 import { Simulator } from './providers/simulator';
@@ -17,6 +20,7 @@ type Options = {
   pool: Pool;
   config: Config;
   provider?: Simulator;
+  live?: LiveUpdates;
   /** Without a job runner, saved events wait for the sweeper. */
   onEventSaved?: (eventId: string) => Promise<unknown>;
   sendCode?: SendCode;
@@ -27,6 +31,7 @@ export function buildApp({
   pool,
   config,
   provider = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET),
+  live = new LiveUpdates(pool),
   onEventSaved = async () => {},
   sendCode = printCode,
   logger = false,
@@ -41,6 +46,8 @@ export function buildApp({
   });
   // Off by default. Routes that need a limit set their own.
   app.register(rateLimit, { global: false });
+  // Phones only send one short message each.
+  app.register(websocket, { options: { maxPayload: 4096 } });
 
   app.get('/health', async (request, reply): Promise<Health> => {
     try {
@@ -57,7 +64,9 @@ export function buildApp({
   app.register(async (scope) => {
     authRoutes(scope, { pool, config, sendCode });
     shopRoutes(scope, { pool, config, provider });
-    if (config.NODE_ENV !== 'production' && !config.DEMO_MODE) {
+    paymentRoutes(scope, { pool, config });
+    liveRoutes(scope, { config, live });
+    if (isDevelopment(config)) {
       devRoutes(scope, { simulator: provider });
     }
   });

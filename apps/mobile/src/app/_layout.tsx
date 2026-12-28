@@ -24,7 +24,7 @@ const startScreens = {
   signedOut: 'index',
   needsPin: 'create-pin',
   locked: 'unlock',
-  unlocked: 'home',
+  unlocked: '(tabs)',
 };
 
 export default function RootLayout() {
@@ -75,7 +75,9 @@ export default function RootLayout() {
             <Stack.Screen name="unlock" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'unlocked'} redirectTo={start}>
-            <Stack.Screen name="home" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="payment/[id]" />
+            <Stack.Screen name="soon" />
             <Stack.Screen name="shop-details" />
             <Stack.Screen name="account-number" />
           </Stack.Protected>

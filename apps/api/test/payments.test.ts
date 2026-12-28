@@ -49,7 +49,8 @@ async function send(
   return response.statusCode;
 }
 
-const processAll = () => processWaitingEvents(api.pool, api.providers, api.app.log);
+const processAll = () =>
+  processWaitingEvents(api.pool, api.providers, api.app.log, api.live.announce);
 const rows = async (sql: string) => (await api.pool.query(sql)).rows;
 const events = () => rows('select status, note from provider_events order by received_at');
 const saved = async () => ({
@@ -192,7 +193,9 @@ describe('a crash halfway', () => {
       create trigger power_cut before insert on ledger_entries
         for each row execute function break_it();`);
     const [event] = await rows('select id from provider_events');
-    await expect(processEvent(api.pool, api.providers, event.id)).rejects.toThrow('Power cut');
+    await expect(
+      processEvent(api.pool, api.providers, event.id, api.live.announce),
+    ).rejects.toThrow('Power cut');
     expect(await saved()).toEqual({ payments: 0, movements: 0, balance: 0 });
     expect(await events()).toEqual([{ status: 'received', note: null }]);
 
@@ -212,6 +215,7 @@ describe('the job runner', () => {
       pool: api.pool,
       providers: api.providers,
       accounts: api.simulator,
+      announce: api.live.announce,
       log: api.app.log,
     });
     api.onEventSaved((id) => jobs.processEvent(id));

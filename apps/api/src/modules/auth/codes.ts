@@ -27,6 +27,7 @@ function hashCode(config: Config, phone: string, code: string) {
   return createHmac('sha256', config.PIN_PEPPER).update(`login-code:${phone}:${code}`).digest();
 }
 
+/** Gives back the code, so the route can show it in development. */
 export async function requestCode(pool: Pool, config: Config, send: SendCode, phone: string) {
   const isDemo = config.DEMO_MODE && config.DEMO_PHONES.includes(phone);
   const code = isDemo ? '000000' : String(randomInt(1_000_000)).padStart(6, '0');
@@ -58,6 +59,7 @@ export async function requestCode(pool: Pool, config: Config, send: SendCode, ph
   });
 
   if (!config.DEMO_MODE) send(phone, code);
+  return code;
 }
 
 /** Throws unless this is the newest code for the number, still fresh, unused and under 5 tries. */

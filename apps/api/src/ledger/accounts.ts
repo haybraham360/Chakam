@@ -1,3 +1,5 @@
+import type { Pool } from 'pg';
+
 import type { Tx } from '../db/transaction';
 
 /** Account ids. A shop has its own shopAvailable. The other three are ours. */
@@ -15,6 +17,16 @@ export async function createShopAccount(tx: Tx, shopId: string): Promise<void> {
      values ('shop_available', $1, 'credit')`,
     [shopId],
   );
+}
+
+/** What we owe the shop right now, in kobo. */
+export async function getShopBalance(pool: Pool, shopId: string): Promise<number> {
+  const { rows } = await pool.query<{ balance_kobo: string }>(
+    `select balance_kobo from ledger_accounts where code = 'shop_available' and shop_id = $1`,
+    [shopId],
+  );
+  if (!rows[0]) throw new Error(`No shop_available ledger account for shop ${shopId}`);
+  return Number(rows[0].balance_kobo);
 }
 
 export async function getAccounts(tx: Tx, shopId: string): Promise<ShopAccounts> {

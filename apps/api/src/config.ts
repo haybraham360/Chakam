@@ -35,6 +35,10 @@ const schema = z
 
 export type Config = z.infer<typeof schema>;
 
+/** Only here may we do unsafe things to make testing easy. */
+export const isDevelopment = (config: Config) =>
+  config.NODE_ENV !== 'production' && !config.DEMO_MODE;
+
 /** Reports which names are wrong, never their values, so secrets stay out of logs. */
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const result = schema.safeParse(env);

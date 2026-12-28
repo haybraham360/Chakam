@@ -1,0 +1,135 @@
+import {
+  LIVE_PING_SECONDS,
+  LIVE_SIGNED_OUT,
+  liveHelloSchema,
+  type LiveMessage,
+} from '@chakam/shared';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import type { FastifyInstance } from 'fastify';
+import type { Pool } from 'pg';
+import type { RawData, WebSocket } from 'ws';
+
+import type { Config } from '../../config';
+import { memberships, sessions } from '../../db/schema';
+import { causeOf } from '../../errors';
+import { readToken } from '../auth/sessions';
+
+export type LiveOptions = { helloMs?: number };
+/** Tells a shop's phones that something changed. Call it only after the database has committed. */
+export type Announce = (shopId: string, message: LiveMessage) => Promise<void>;
+
+type Phone = { shopId: string; chainId: string };
+
+function send(socket: WebSocket, message: LiveMessage) {
+  if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
+}
+
+/**
+ * The phones connected to this server. They are kept in memory, so this works for one server. With
+ * several, each would also need to hear about payments that another one processed.
+ */
+export class LiveUpdates {
+  private readonly phones = new Map<WebSocket, Phone>();
+  /** How long a new connection has to say who it is. */
+  readonly helloMs: number;
+
+  constructor(
+    private readonly pool: Pool,
+    { helloMs = 10_000 }: LiveOptions = {},
+  ) {
+    this.helloMs = helloMs;
+  }
+
+  add(socket: WebSocket, phone: Phone) {
+    this.phones.set(socket, phone);
+  }
+
+  remove(socket: WebSocket) {
+    this.phones.delete(socket);
+  }
+
+  /** The shop this sign-in may listen to. Also finds nothing if they signed out or were removed. */
+  async findShops(chainIds: string[]): Promise<Phone[]> {
+    return drizzle(this.pool)
+      .selectDistinct({ chainId: sessions.chainId, shopId: memberships.shopId })
+      .from(sessions)
+      .innerJoin(memberships, eq(memberships.userId, sessions.userId))
+      .where(
+        and(
+          inArray(sessions.chainId, chainIds),
+          isNull(sessions.endedAt),
+          eq(memberships.status, 'active'),
+        ),
+      );
+  }
+
+  /**
+   * Checks who may listen every time, not only when they connect. A connection can stay open for
+   * hours, and someone who signed out or was removed must not hear another amount.
+   */
+  readonly announce: Announce = async (shopId, message) => {
+    const listening = [...this.phones].filter(([, phone]) => phone.shopId === shopId);
+    if (listening.length === 0) return;
+    const found = await this.findShops(listening.map(([, { chainId }]) => chainId));
+    const allowed = new Set(found.filter((f) => f.shopId === shopId).map((f) => f.chainId));
+    for (const [socket, { chainId }] of listening) {
+      if (allowed.has(chainId)) send(socket, message);
+      else socket.close(LIVE_SIGNED_OUT);
+    }
+  };
+}
+
+type Options = { config: Config; live: LiveUpdates };
+
+/** Registered after @fastify/websocket. */
+export function liveRoutes(app: FastifyInstance, { config, live }: Options) {
+  app.get('/live', { websocket: true }, (socket, request) => {
+    const signedOut = () => socket.close(LIVE_SIGNED_OUT);
+    const tooSlow = setTimeout(signedOut, live.helloMs);
+
+    // A phone that lost its signal never says goodbye. If it misses a ping, let it go.
+    let answered = true;
+    socket.on('pong', () => (answered = true));
+    const pings = setInterval(() => {
+      if (!answered) return socket.terminate();
+      answered = false;
+      socket.ping();
+      // The phone's code cannot see the ping above, so it gets one it can read.
+      send(socket, { type: 'ping' });
+    }, LIVE_PING_SECONDS * 1000);
+
+    socket.on('error', (error) => request.log.warn({ err: error }, 'Live connection failed'));
+    socket.on('close', () => {
+      clearTimeout(tooSlow);
+      clearInterval(pings);
+      live.remove(socket);
+    });
+
+    // Only the first message counts. It says who this is.
+    socket.once('message', async (data) => {
+      clearTimeout(tooSlow);
+      try {
+        const token = readHello(data);
+        const chainId = token && (await readToken(config, token));
+        const [phone] = chainId ? await live.findShops([chainId]) : [];
+        if (!phone) return signedOut();
+        if (socket.readyState !== socket.OPEN) return;
+        live.add(socket, phone);
+        send(socket, { type: 'ready' });
+      } catch (error) {
+        // Our fault, not theirs. The phone will connect again.
+        request.log.error({ err: causeOf(error) }, 'Could not start a live connection');
+        socket.close(1011);
+      }
+    });
+  });
+}
+
+function readHello(data: RawData): string | undefined {
+  try {
+    return liveHelloSchema.parse(JSON.parse(data.toString())).token;
+  } catch {
+    return undefined;
+  }
+}

@@ -1,4 +1,4 @@
-import { signInSchema, tokensSchema } from '@chakam/shared';
+import { codeSentSchema, signInSchema, tokensSchema } from '@chakam/shared';
 import * as Device from 'expo-device';
 import { useSyncExternalStore } from 'react';
 
@@ -51,8 +51,10 @@ async function forget() {
 
 // ---- Signing in and out
 
+/** In development no text is sent, so the server gives us the code to fill in. */
 export async function requestCode(phone: string) {
-  await request('/auth/code', { method: 'POST', body: { phone } });
+  const reply = await request('/auth/code', { method: 'POST', body: { phone } });
+  return codeSentSchema.parse(reply).code;
 }
 
 export async function signIn(phone: string, code: string) {
@@ -96,19 +98,25 @@ async function swapTokens() {
   }
 }
 
+export const getAccessToken = () => auth.session?.accessToken;
+
+/** Another request may have renewed it already while the one that failed was on its way. */
+export async function renewAccessToken(refused: string | undefined) {
+  if (getAccessToken() === refused) await refresh();
+}
+
 export async function authedRequest(
   path: string,
   options: { method: 'GET' | 'POST' | 'PUT'; body?: object },
 ) {
-  const token = auth.session?.accessToken;
+  const token = getAccessToken();
   try {
     return await request(path, { ...options, token });
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) throw error;
   }
-  // Another request may have refreshed already while this one was on its way.
-  if (auth.session?.accessToken === token) await refresh();
-  return request(path, { ...options, token: auth.session?.accessToken });
+  await renewAccessToken(token);
+  return request(path, { ...options, token: getAccessToken() });
 }
 
 // ---- PIN and lock

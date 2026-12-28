@@ -129,8 +129,8 @@ export default function KitScreen() {
 
         <Section title="StatusLabel">
           <StatusLabel status="paid" />
-          <StatusLabel status="partPaid" />
-          <StatusLabel status="notMatched" />
+          <StatusLabel status="part_paid" />
+          <StatusLabel status="not_matched" />
         </Section>
 
         <Section title="Avatar">
@@ -165,28 +165,28 @@ export default function KitScreen() {
         <Section title="PaymentRow">
           <Card>
             <PaymentRow
+              id="kit"
               name="Tunde Bakare"
               time="2:14 PM"
               bank="OPay"
               kobo={500000}
               status="paid"
-              onPress={nothing}
             />
             <PaymentRow
+              id="kit"
               name="Emeka Obi"
               time="1:20 PM"
               bank="Kuda"
               kobo={300000}
-              status="partPaid"
-              onPress={nothing}
+              status="part_paid"
             />
             <PaymentRow
+              id="kit"
               name="Oluwafunmilayo Adebayo-Williams"
               time="12:57 PM"
               bank="Zenith"
               kobo={123456789}
-              status="notMatched"
-              onPress={nothing}
+              status="not_matched"
             />
           </Card>
         </Section>

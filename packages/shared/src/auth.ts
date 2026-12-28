@@ -26,6 +26,10 @@ export function isWeakPin(pin: string): boolean {
 export const tokensSchema = z.object({ accessToken: z.string(), refreshToken: z.string() });
 export type Tokens = z.infer<typeof tokensSchema>;
 
+/** `code` is only there in development, where no text is sent. */
+export const codeSentSchema = z.object({ sent: z.literal(true), code: codeSchema.optional() });
+export type CodeSent = z.infer<typeof codeSentSchema>;
+
 export const signInSchema = tokensSchema.extend({
   user: z.object({ phone: z.string(), hasPin: z.boolean() }),
 });

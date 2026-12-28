@@ -28,7 +28,26 @@ describe('POST /auth/code', () => {
     await api.signIn(phone);
     const known = await api.call('POST', '/auth/code', { phone });
     const unknown = await api.call('POST', '/auth/code', { phone: '08099999999' });
-    expect(known).toEqual(unknown);
+    const withoutCode = ({ status, body }: typeof known) => ({ status, ...body, code: null });
+    expect(withoutCode(known)).toEqual(withoutCode(unknown));
+  });
+
+  it('gives the code to the app in development, where no text is sent', async () => {
+    const reply = await api.call('POST', '/auth/code', { phone });
+    expect(reply.body).toEqual({ sent: true, code: api.lastCode() });
+  });
+
+  it.each<Record<string, string>>([
+    { DEMO_MODE: 'true' },
+    { DEMO_MODE: 'true', NODE_ENV: 'production' },
+  ])('never gives the code away with %j', async (env) => {
+    const demo = await createTestApp({ ...env, DEMO_PHONES: phone });
+    try {
+      const reply = await demo.call('POST', '/auth/code', { phone });
+      expect(reply.body).toEqual({ sent: true });
+    } finally {
+      await demo.close();
+    }
   });
 
   it('refuses a number that is not a Nigerian mobile', async () => {

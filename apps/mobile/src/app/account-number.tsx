@@ -1,9 +1,7 @@
 import { router } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { captureRef } from 'react-native-view-shot';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -11,9 +9,10 @@ import { LoadingState } from '@/components/LoadingState';
 import { Poster, type PosterView } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
 import { useShop } from '@/queries';
+import { sharePicture } from '@/sharePicture';
 import { space } from '@/theme';
 
-const goHome = () => router.replace('/home');
+const goHome = () => router.dismissTo('/home');
 
 /** Screen 05 */
 export default function AccountNumber() {
@@ -24,8 +23,7 @@ export default function AccountNumber() {
   async function share() {
     setFailed(false);
     try {
-      const picture = await captureRef(poster, { format: 'png', result: 'tmpfile' });
-      await Sharing.shareAsync(picture, { mimeType: 'image/png', dialogTitle: 'Share or print' });
+      await sharePicture(poster, 'Share or print');
     } catch {
       setFailed(true);
     }

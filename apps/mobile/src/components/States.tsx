@@ -8,8 +8,8 @@ import { Icon, type IconName } from './Icon';
 
 type Props = {
   message: string;
-  action: string;
-  onAction: () => void | Promise<unknown>;
+  action?: string;
+  onAction?: () => void | Promise<unknown>;
 };
 
 function State({ icon, message, action, onAction }: Props & { icon: IconName }) {
@@ -19,9 +19,11 @@ function State({ icon, message, action, onAction }: Props & { icon: IconName }) 
         <Icon name={icon} size={30} />
       </View>
       <AppText style={styles.message}>{message}</AppText>
-      <View style={styles.button}>
-        <Button title={action} variant="grey" onPress={onAction} />
-      </View>
+      {action && onAction && (
+        <View style={styles.button}>
+          <Button title={action} variant="grey" onPress={onAction} />
+        </View>
+      )}
     </View>
   );
 }
@@ -32,10 +34,7 @@ export function EmptyState({ icon = 'list', ...props }: Props & { icon?: IconNam
 }
 
 /** It did not work. Say what happened, and let them try again. */
-export function ErrorState({
-  action = 'Try again',
-  ...props
-}: Omit<Props, 'action'> & { action?: string }) {
+export function ErrorState({ action = 'Try again', ...props }: Props) {
   return <State icon="alert" action={action} {...props} />;
 }
 

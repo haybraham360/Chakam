@@ -3,13 +3,16 @@ import { Pool } from 'pg';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { startJobs } from './jobs';
+import { LiveUpdates } from './modules/payments/live';
 import { Simulator } from './providers/simulator';
 
 const config = loadConfig(process.env);
 const pool = new Pool({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 3000 });
 const provider = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET);
+const live = new LiveUpdates(pool);
 const app = buildApp({
   pool,
+  live,
   config,
   provider,
   onEventSaved: (eventId) => jobs.processEvent(eventId),
@@ -23,6 +26,7 @@ const jobs = await startJobs({
   pool,
   providers: { simulator: provider },
   accounts: provider,
+  announce: live.announce,
   log: app.log,
 });
 

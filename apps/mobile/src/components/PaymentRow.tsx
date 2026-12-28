@@ -1,4 +1,5 @@
 import { formatNaira, speakNaira, type Kobo } from '@chakam/shared';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { font, space } from '@/theme';
@@ -8,20 +9,21 @@ import { Avatar } from './Avatar';
 import { StatusLabel, statuses, type PaymentStatus } from './StatusLabel';
 
 type Props = {
+  id: string;
   name: string;
   time: string;
   bank: string;
   kobo: Kobo;
   status: PaymentStatus;
-  onPress: () => void;
 };
 
-export function PaymentRow({ name, time, bank, kobo, status, onPress }: Props) {
+/** Opens the payment when tapped. */
+export function PaymentRow({ id, name, time, bank, kobo, status }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${speakNaira(kobo)}, ${statuses[status].word}, ${time}, ${bank}`}
-      onPress={onPress}
+      onPress={() => router.push({ pathname: '/payment/[id]', params: { id } })}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Avatar name={name} />
