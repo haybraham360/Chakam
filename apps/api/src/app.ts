@@ -8,15 +8,25 @@ import type { Config } from './config';
 import { handleErrors } from './errors';
 import { printCode, type SendCode } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
+import { devRoutes } from './modules/dev/routes';
+import { shopRoutes } from './modules/shops/routes';
+import { Simulator } from './providers/simulator';
 
 type Options = {
   pool: Pool;
   config: Config;
+  provider?: Simulator;
   sendCode?: SendCode;
   logger?: FastifyServerOptions['logger'];
 };
 
-export function buildApp({ pool, config, sendCode = printCode, logger = false }: Options) {
+export function buildApp({
+  pool,
+  config,
+  provider = new Simulator(pool),
+  sendCode = printCode,
+  logger = false,
+}: Options) {
   const app = Fastify({ logger });
   handleErrors(app);
 
@@ -40,7 +50,13 @@ export function buildApp({ pool, config, sendCode = printCode, logger = false }:
   });
 
   // Registered as a plugin, so it loads after the rate limiter it depends on.
-  app.register(async (scope) => authRoutes(scope, { pool, config, sendCode }));
+  app.register(async (scope) => {
+    authRoutes(scope, { pool, config, sendCode });
+    shopRoutes(scope, { pool, config, provider });
+    if (config.NODE_ENV !== 'production' && !config.DEMO_MODE) {
+      devRoutes(scope, { simulator: provider });
+    }
+  });
 
   return app;
 }

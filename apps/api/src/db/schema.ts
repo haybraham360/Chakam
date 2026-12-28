@@ -1,4 +1,14 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 // The ledger tables are left out on purpose. They are plain SQL, and only src/ledger may touch them.
 
@@ -50,3 +60,71 @@ export const loginCodes = pgTable(
   },
   (table) => [index('login_codes_phone').on(table.phone, table.createdAt)],
 );
+
+export const shops = pgTable('shops', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  // Unique, because version 1 has one shop for each owner. It also stops a double tap.
+  ownerId: uuid('owner_id')
+    .notNull()
+    .unique()
+    .references(() => users.id),
+  status: text('status', { enum: ['pending', 'active'] })
+    .notNull()
+    .default('pending'),
+  kycStatus: text('kyc_status', { enum: ['passed'] }).notNull(),
+  /** Never the full number. */
+  bvnLast4: text('bvn_last4').notNull(),
+  eveningPayout: boolean('evening_payout').notNull().default(false),
+  createdAt: createdAt(),
+});
+
+export const memberships = pgTable(
+  'memberships',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id),
+    role: text('role', { enum: ['owner', 'staff'] }).notNull(),
+    status: text('status', { enum: ['active', 'removed'] })
+      .notNull()
+      .default('active'),
+    createdAt: createdAt(),
+  },
+  (table) => [unique('memberships_user_shop').on(table.userId, table.shopId)],
+);
+
+export const virtualAccounts = pgTable('virtual_accounts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  shopId: uuid('shop_id')
+    .notNull()
+    .unique()
+    .references(() => shops.id),
+  accountNumber: text('account_number').notNull().unique(),
+  bankName: text('bank_name').notNull(),
+  providerRef: text('provider_ref').notNull().unique(),
+  createdAt: createdAt(),
+});
+
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    shopId: uuid('shop_id').references(() => shops.id),
+    /** Empty when our own job did it. */
+    userId: uuid('user_id').references(() => users.id),
+    action: text('action', { enum: ['shop_created', 'account_opened'] }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('audit_log_shop').on(table.shopId, table.createdAt)],
+);
+
+/** Belongs to the simulator, not to us. It stands in for the provider's own database. */
+export const simulatorAccounts = pgTable('simulator_accounts', {
+  shopId: uuid('shop_id').primaryKey(),
+  accountNumber: text('account_number').notNull().unique(),
+});

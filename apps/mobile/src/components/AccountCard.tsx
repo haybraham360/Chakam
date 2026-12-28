@@ -1,3 +1,4 @@
+import { groupAccountNumber } from '@chakam/shared';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
@@ -24,9 +25,6 @@ export function AccountCard({ accountNumber, bank, shop }: Props) {
     AccessibilityInfo.announceForAccessibility('Account number copied');
   }
 
-  // 9012345678 is easier to read out as 9012 345 678.
-  const grouped = accountNumber.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3');
-
   return (
     <View style={styles.card}>
       <View
@@ -44,7 +42,7 @@ export function AccountCard({ accountNumber, bank, shop }: Props) {
           adjustsFontSizeToFit
           style={styles.number}
         >
-          {grouped}
+          {groupAccountNumber(accountNumber)}
         </AppText>
         <AppText variant="small" tone="ground">
           {bank}, {shop}

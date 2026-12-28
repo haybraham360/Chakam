@@ -2,16 +2,22 @@ import { Pool } from 'pg';
 
 import { buildApp } from './app';
 import { loadConfig } from './config';
+import { startJobs } from './jobs';
+import { Simulator } from './providers/simulator';
 
 const config = loadConfig(process.env);
 const pool = new Pool({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 3000 });
-const app = buildApp({ pool, config, logger: true });
+const provider = new Simulator(pool);
+const app = buildApp({ pool, config, provider, logger: true });
 
 // Without this, losing the database would crash the server.
 pool.on('error', (error) => app.log.error(error, 'Idle database connection failed'));
 
+const jobs = await startJobs({ pool, provider, log: app.log });
+
 async function stop() {
   await app.close();
+  await jobs.stop();
   await pool.end();
 }
 process.once('SIGINT', stop);

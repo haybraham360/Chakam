@@ -3,6 +3,7 @@ import { Geologica_500Medium } from '@expo-google-fonts/geologica/500Medium';
 import { Geologica_600SemiBold } from '@expo-google-fonts/geologica/600SemiBold';
 import { Geologica_700Bold } from '@expo-google-fonts/geologica/700Bold';
 import { Unbounded_700Bold } from '@expo-google-fonts/unbounded/700Bold';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { restoreSession, useAuth } from '@/auth/auth';
 import { useAppLock } from '@/auth/useAppLock';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
+import { queryClient } from '@/queries';
 import { color } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -50,8 +52,13 @@ export default function RootLayout() {
   // Only new people watch the whole animation. Everyone else goes straight in.
   if (ready && status !== 'signedOut' && !played) setPlayed(true);
 
+  // The next person to sign in on this phone must not see this shop.
+  useEffect(() => {
+    if (status === 'signedOut') queryClient.clear();
+  }, [status]);
+
   return (
-    <>
+    <QueryClientProvider client={queryClient}>
       <StatusBar style="light" />
       {ready && (
         <Stack
@@ -69,6 +76,8 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={status === 'unlocked'} redirectTo={start}>
             <Stack.Screen name="home" />
+            <Stack.Screen name="shop-details" />
+            <Stack.Screen name="account-number" />
           </Stack.Protected>
           <Stack.Protected guard={__DEV__}>
             <Stack.Screen name="kit" />
@@ -77,6 +86,6 @@ export default function RootLayout() {
       )}
       {/* On top of the app. If the fonts are slow, it stays on the finished logo. */}
       {!(ready && played) && <AnimatedSplash onDone={finish} />}
-    </>
+    </QueryClientProvider>
   );
 }

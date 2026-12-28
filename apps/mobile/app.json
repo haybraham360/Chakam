@@ -44,7 +44,8 @@
         {
           "faceIDPermission": "Chakam uses Face ID to unlock the app."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
