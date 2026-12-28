@@ -91,7 +91,7 @@ describe('GET /live', () => {
   it('says nothing when the transaction is rolled back', async () => {
     const owner = await listen(shopA.token);
     // Fails at the very last moment, when the database commits.
-    await api.pool.query(`
+    await api.owner.query(`
       create function break_it() returns trigger language plpgsql as $$
       begin raise exception 'Power cut'; end $$;
       create constraint trigger power_cut after insert on payments
@@ -101,7 +101,7 @@ describe('GET /live', () => {
     expect((await tools.get('/payments', shopA.token)).body.payments).toEqual([]);
     expect(owner.messages).toEqual([]);
 
-    await api.pool.query('drop trigger power_cut on payments');
+    await api.owner.query('drop trigger power_cut on payments');
     await tools.processAll();
     await expect.poll(() => owner.messages).toHaveLength(1);
   });

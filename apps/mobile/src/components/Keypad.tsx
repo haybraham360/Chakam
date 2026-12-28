@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { usePrivateScreen } from '@/privacy';
 import { color, font } from '@/theme';
 
 import { AppText } from './AppText';
@@ -69,6 +70,8 @@ export function Keypad({ onDigits, onDelete, corner }: Props) {
 type PinDotsProps = { filled: number; length?: number };
 
 export function PinDots({ filled, length = 4 }: PinDotsProps) {
+  // Every screen that asks for a PIN shows these, so none can forget.
+  usePrivateScreen();
   return (
     <View
       style={styles.dots}

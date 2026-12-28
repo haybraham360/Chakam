@@ -137,12 +137,12 @@ describe('the evening payout', () => {
   it('carries on with the other shops when one fails', async () => {
     const other = await ready('Bala Phones', 500_000);
     // Saving a withdrawal for the first shop now fails.
-    await sql(
+    await api.owner.query(
       `create function refuse() returns trigger language plpgsql as
        $$ begin if new.shop_id = '${shop.id}' then raise exception 'broken shop'; end if;
        return new; end $$`,
     );
-    await sql(
+    await api.owner.query(
       'create trigger refuse before insert on withdrawals for each row execute function refuse()',
     );
     await run();

@@ -20,6 +20,8 @@ const schema = z
       message: 'Live Paystack keys are not allowed. Chakam runs on test money only.',
     }),
     PAYSTACK_WEBHOOK_SECRET: optional,
+    /** Where the host's proxy calls from. Private addresses, which nobody outside can have. */
+    TRUSTED_PROXIES: optional.transform((value) => value ?? 'loopback,linklocal,uniquelocal'),
     WITHDRAWAL_FEE_KOBO: z.coerce.number().int().nonnegative().default(2500),
     // The public demo. Only these numbers can sign in, with the code 000000.
     DEMO_MODE: z

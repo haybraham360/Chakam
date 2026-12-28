@@ -2,12 +2,14 @@ import { Pool } from 'pg';
 
 import { buildApp } from './app';
 import { loadConfig } from './config';
+import { refuseOwner } from './db/access';
 import { startJobs } from './jobs';
 import { LiveUpdates } from './modules/payments/live';
 import { Simulator } from './providers/simulator';
 
 const config = loadConfig(process.env);
 const pool = new Pool({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 3000 });
+await refuseOwner(pool);
 const provider = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET);
 const live = new LiveUpdates(pool);
 const app = buildApp({

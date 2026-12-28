@@ -24,6 +24,7 @@ import { LoadingState } from '@/components/LoadingState';
 import { Screen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
 import { useOffline } from '@/connection';
+import { usePrivateScreen } from '@/privacy';
 import { useWithdrawalSetup } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 import { deleteDigit, typeAmount } from '@/typeAmount';
@@ -33,6 +34,7 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/home')
 
 /** Screen 16 */
 export default function Withdraw() {
+  usePrivateScreen();
   const { data: setup, error, refetch } = useWithdrawalSetup();
   if (setup) return <ChooseAmount setup={setup} />;
   return (

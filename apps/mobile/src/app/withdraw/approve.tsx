@@ -71,8 +71,8 @@ function EnterPin({ amountKobo, ...latest }: Props) {
           setChecking(false);
           setPin('');
           setError(
-            // This refusal is about the PIN, so it says nothing about the try whose reply was lost.
-            lostReply && problem.code === 'pin_locked'
+            // This refusal is about too many tries, so it says nothing about the try whose reply was lost.
+            lostReply && problem.status === 429
               ? `${problem.message} Look on Home to see if your withdrawal went through.`
               : messageFor(problem),
           );

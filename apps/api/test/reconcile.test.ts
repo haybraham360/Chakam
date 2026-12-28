@@ -275,8 +275,10 @@ describe('the ledger’s own checks', () => {
   it('notice entries that do not balance', async () => {
     await breakBooks();
     // Only possible with the database's own guards switched off.
-    await sql('alter table ledger_entries disable trigger all');
-    await sql(`delete from ledger_entries where id = (select max(id) from ledger_entries)`);
+    await api.owner.query('alter table ledger_entries disable trigger all');
+    await api.owner.query(
+      `delete from ledger_entries where id = (select max(id) from ledger_entries)`,
+    );
     const ledger = await checks();
     expect(ledger.debitsKobo).not.toBe(ledger.creditsKobo);
     expect(isSound(ledger)).toBe(false);

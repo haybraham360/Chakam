@@ -405,14 +405,14 @@ describe('silence', () => {
 describe('a crash', () => {
   it('before the save leaves nothing behind, and the same key works again', async () => {
     const key = randomUUID();
-    await rows(`create function crash() returns trigger language plpgsql as
+    await api.owner.query(`create function crash() returns trigger language plpgsql as
       $$ begin raise exception 'crash'; end $$`);
-    await rows(`create trigger crash before insert on audit_log
+    await api.owner.query(`create trigger crash before insert on audit_log
       for each row execute function crash()`);
     expect((await withdraw({}, key)).status).toBe(500);
     expect(await rows('select id from withdrawals')).toEqual([]);
     expect(await available()).toBe(FULL + FEE);
-    await rows('drop trigger crash on audit_log');
+    await api.owner.query('drop trigger crash on audit_log');
     expect((await withdraw({}, key)).status).toBe(201);
     expect(await available()).toBe(0);
   });

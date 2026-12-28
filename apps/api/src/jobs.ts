@@ -58,7 +58,11 @@ export async function startJobs({
     'check-for-fraud': () => checkForFraud(pool, log),
   };
 
-  const boss = new PgBoss({ db: { executeSql: (text, values) => pool.query(text, values) } });
+  // db:migrate makes the schema, because the API's own user may not.
+  const boss = new PgBoss({
+    createSchema: false,
+    db: { executeSql: (text, values) => pool.query(text, values) },
+  });
   boss.on('error', (error) => log.error({ err: error }, 'Job runner failed'));
   await boss.start();
 

@@ -356,7 +356,7 @@ describe('server logs', () => {
     await api.call('PUT', '/me/pin', { pin: '25801' }, { token });
     const next = (await api.call('POST', '/auth/refresh', { refreshToken })).body;
     // Even when the database breaks in the middle.
-    await api.pool.query('alter table users rename to gone');
+    await api.owner.query('alter table users rename to gone');
     expect((await api.call('POST', '/me/pin/check', { pin: '2580' }, { token })).status).toBe(500);
     await api.call('POST', '/auth/code', { phone });
     const broken = { phone, code: api.lastCode() };

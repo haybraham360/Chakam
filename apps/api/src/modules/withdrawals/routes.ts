@@ -16,6 +16,7 @@ import { readKey } from '../../db/idempotency';
 import { ApiError, parse } from '../../errors';
 import type { PayoutProvider } from '../../providers/types';
 import { checkPin } from '../auth/pin';
+import { perPhone } from '../auth/sessions';
 import { requireAccess } from '../shops/members';
 import { saveBankAccount } from './bankAccounts';
 import { setEveningPayout } from './evening';
@@ -35,14 +36,19 @@ export function withdrawalRoutes(
   app: FastifyInstance,
   { pool, config, provider, onWithdrawalSaved }: Options,
 ) {
-  app.put('/bank-account', async (request): Promise<{ bankAccount: BankAccount }> => {
+  // checkPin also locks after 5 wrong PINs, whichever route they come through.
+  const fewChanges = perPhone(config, 30, '1 hour');
+  // A phone that lost its signal asks again every 3 seconds for a minute, so this leaves room.
+  const withdrawalLimit = perPhone(config, 60, '10 minutes');
+
+  app.put('/bank-account', fewChanges, async (request): Promise<{ bankAccount: BankAccount }> => {
     const owner = await requireAccess(pool, config, request, 'withdraw');
     const { pin, ...account } = parse(newBankAccountSchema, request.body);
     await checkPin(pool, config, owner.userId, pin);
     return { bankAccount: await saveBankAccount(pool, config, provider, owner, account) };
   });
 
-  app.put('/shops/current/evening-payout', async (request, reply) => {
+  app.put('/shops/current/evening-payout', fewChanges, async (request, reply) => {
     const owner = await requireAccess(pool, config, request, 'withdraw');
     const { on, pin } = parse(eveningPayoutSchema, request.body);
     if (on) {
@@ -70,19 +76,23 @@ export function withdrawalRoutes(
     return { withdrawal: await findWithdrawal(drizzle(pool), shopId, id) };
   });
 
-  app.post('/withdrawals', async (request, reply): Promise<{ withdrawal: Withdrawal }> => {
-    const owner = await requireAccess(pool, config, request, 'withdraw');
-    const key = readKey(request);
-    const { pin, ...input } = parse(newWithdrawalSchema, request.body);
-    await checkPin(pool, config, owner.userId, pin);
+  app.post(
+    '/withdrawals',
+    withdrawalLimit,
+    async (request, reply): Promise<{ withdrawal: Withdrawal }> => {
+      const owner = await requireAccess(pool, config, request, 'withdraw');
+      const key = readKey(request);
+      const { pin, ...input } = parse(newWithdrawalSchema, request.body);
+      await checkPin(pool, config, owner.userId, pin);
 
-    const withdrawal = await createWithdrawal(pool, config, owner, key, input);
-    // Not awaited: it is safely saved, so the phone can have its answer. If this fails, the
-    // sweeper sends it within a minute.
-    onWithdrawalSaved(withdrawal.id).catch((error) =>
-      request.log.warn({ err: error, withdrawalId: withdrawal.id }, 'Left for the sweeper'),
-    );
-    reply.code(201);
-    return { withdrawal };
-  });
+      const withdrawal = await createWithdrawal(pool, config, owner, key, input);
+      // Not awaited: it is safely saved, so the phone can have its answer. If this fails, the
+      // sweeper sends it within a minute.
+      onWithdrawalSaved(withdrawal.id).catch((error) =>
+        request.log.warn({ err: error, withdrawalId: withdrawal.id }, 'Left for the sweeper'),
+      );
+      reply.code(201);
+      return { withdrawal };
+    },
+  );
 }

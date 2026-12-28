@@ -2,13 +2,14 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import type { Health } from '@chakam/shared';
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
 
 import { isDevelopment, type Config } from './config';
-import { handleErrors } from './errors';
+import { ApiError, handleErrors } from './errors';
+import { safeError } from './logging';
 import { adminRoutes } from './modules/admin/routes';
-import { printCode, type SendCode } from './modules/auth/codes';
+import type { SendCode } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
 import { devRoutes } from './modules/dev/routes';
 import { LiveUpdates, liveRoutes } from './modules/payments/live';
@@ -44,12 +45,22 @@ export function buildApp({
   live = new LiveUpdates(pool),
   onEventSaved = async () => {},
   onWithdrawalSaved = async () => {},
-  sendCode = printCode,
+  // Nothing is sent. In development the reply carries the code, and the demo has a fixed one.
+  sendCode = () => {},
   onRoute,
   logger = false,
 }: Options) {
-  const app = Fastify({ logger });
+  const isLive = config.NODE_ENV === 'production';
+  const app = Fastify({
+    logger: logger
+      ? { ...(logger === true ? {} : logger), serializers: { err: safeError } }
+      : false,
+    // Online, the host's own proxy stands in front of us and says who is really calling. Only it is
+    // believed. Otherwise anyone could invent an address and escape the limits.
+    trustProxy: isLive ? config.TRUSTED_PROXIES : false,
+  });
   handleErrors(app);
+  if (isLive) requireHttps(app);
   if (onRoute) {
     app.addHook('onRoute', ({ method, url }) =>
       [method].flat().forEach((one) => onRoute(one, url)),
@@ -57,7 +68,13 @@ export function buildApp({
   }
   // Its webhooks take the real route, signature check and all.
   provider.deliver = ({ body, headers }) =>
-    app.inject({ method: 'POST', url: '/webhooks/simulator', payload: body, headers });
+    app.inject({
+      method: 'POST',
+      url: '/webhooks/simulator',
+      payload: body,
+      // It never leaves this server.
+      headers: { ...headers, 'x-forwarded-proto': 'https' },
+    });
   app.addHook('onClose', async () => provider.stop());
 
   // Only browsers on this computer. Phones do not use CORS.
@@ -116,4 +133,14 @@ export function buildApp({
   );
 
   return app;
+}
+
+/** Tokens and PINs must never cross the internet in the open. */
+function requireHttps(app: FastifyInstance) {
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+    // The host checks our health from inside, without HTTPS.
+    if (request.protocol === 'https' || request.url === '/health') return;
+    throw new ApiError(403, 'https_only', 'Use https:// to reach Chakam.');
+  });
 }

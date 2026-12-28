@@ -11,7 +11,7 @@ import { parse } from '../../errors';
 import { acceptInvite } from '../staff/staff';
 import { requestCode, useCode, type SendCode } from './codes';
 import { checkPin, savePin } from './pin';
-import { endSession, refreshSession, requireUser, startSession } from './sessions';
+import { endSession, perPhone, refreshSession, requireUser, startSession } from './sessions';
 
 const codeBody = z.object({ phone: phoneSchema });
 const verifyBody = z.object({
@@ -79,19 +79,19 @@ export function authRoutes(
   });
 
   // Takes the refresh token, so signing out works even after the access token has run out.
-  app.post('/auth/logout', async (request, reply) => {
+  app.post('/auth/logout', perHour(600), async (request, reply) => {
     const { refreshToken } = parse(refreshBody, request.body);
     await endSession(pool, refreshToken);
     return reply.code(204).send();
   });
 
-  app.put('/me/pin', async (request, reply) => {
+  app.put('/me/pin', perPhone(config, 30, '1 hour'), async (request, reply) => {
     const { userId } = await requireUser(pool, config, request);
     await savePin(pool, config, userId, parse(pinBody, request.body));
     return reply.code(204).send();
   });
 
-  app.post('/me/pin/check', async (request, reply) => {
+  app.post('/me/pin/check', perPhone(config, 100, '1 hour'), async (request, reply) => {
     const { userId } = await requireUser(pool, config, request);
     await checkPin(pool, config, userId, parse(pinCheckBody, request.body).pin);
     return reply.code(204).send();

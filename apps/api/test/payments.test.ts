@@ -187,7 +187,7 @@ describe('a crash halfway', () => {
   it('saves nothing, and the sweeper finishes it later', async () => {
     await send(payment());
     // The payment row goes in, then the ledger breaks.
-    await api.pool.query(`
+    await api.owner.query(`
       create function break_it() returns trigger language plpgsql as $$
       begin raise exception 'Power cut'; end $$;
       create trigger power_cut before insert on ledger_entries
@@ -203,7 +203,7 @@ describe('a crash halfway', () => {
     await processAll();
     expect(await events()).toEqual([{ status: 'received', note: null }]);
 
-    await api.pool.query('drop trigger power_cut on ledger_entries');
+    await api.owner.query('drop trigger power_cut on ledger_entries');
     await processAll();
     expect(await saved()).toEqual({ payments: 1, movements: 1, balance: 500_000 });
   });

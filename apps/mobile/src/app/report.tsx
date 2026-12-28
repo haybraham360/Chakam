@@ -14,12 +14,14 @@ import { LoadingState } from '@/components/LoadingState';
 import type { PosterView } from '@/components/Poster';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/States';
+import { usePrivateScreen } from '@/privacy';
 import { useReport, useShop } from '@/queries';
 import { sharePicture } from '@/sharePicture';
 import { font, space } from '@/theme';
 
 /** Screen 09 */
 export default function ReportPage() {
+  usePrivateScreen();
   const [today] = useState(() => lagosDay(Date.now()));
   const [day, setDay] = useState(today);
   const { data: report, error, refetch } = useReport(day);

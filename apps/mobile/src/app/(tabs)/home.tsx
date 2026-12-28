@@ -23,6 +23,7 @@ import { Screen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
 import { TestMoney } from '@/components/TestMoney';
 import { useOffline } from '@/connection';
+import { usePrivateScreen } from '@/privacy';
 import { useBalance, usePayments, useShop, useWithdrawals } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 
@@ -33,6 +34,7 @@ const openReport = () => router.push('/report');
 
 /** Screen 06 */
 export default function Home() {
+  usePrivateScreen();
   const { data: shop } = useShop();
   const balance = useBalance();
   const payments = usePayments('all');

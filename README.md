@@ -6,10 +6,14 @@ The plan is in [PROJECT.md](PROJECT.md), the steps are in [steps/](steps/) and t
 
 ## Run it
 
-You need Node 22 and Docker. Copy `.env.example` to `.env` and fill it in. The database URLs are
-`postgres://chakam:chakam@localhost:5433/chakam_dev` and `.../chakam_test`. Each secret
+You need Node 22 and Docker. Copy `.env.example` to `.env` and fill it in. The databases
+are `localhost:5433/chakam_dev` and `.../chakam_test` (`TEST_DATABASE_URL`, as the owner). Each secret
 (`JWT_SECRET`, `PIN_PEPPER`, `SIMULATOR_WEBHOOK_SECRET`) needs at least 32 characters, for example from
 `openssl rand -hex 32`.
+
+There are two database users. `MIGRATE_DATABASE_URL` is the owner, `postgres://chakam:chakam@...`.
+`DATABASE_URL` is the API's own, such as `postgres://chakam_api:<a password you choose>@...`. It cannot
+change the ledger's tables, and `npm run db:migrate` makes it for you.
 
 ```sh
 npm install

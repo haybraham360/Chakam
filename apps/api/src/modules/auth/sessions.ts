@@ -107,12 +107,32 @@ export async function readToken(config: Config, token: string): Promise<string |
   );
 }
 
+const bearer = (request: FastifyRequest) =>
+  /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
+
+/**
+ * A limit for each signed-in phone. By address would be unfair, because mobile networks put many
+ * people behind one, and by token would be useless, because a new one is free every few minutes.
+ */
+export const perPhone = (config: Config, max: number, timeWindow: string) => ({
+  config: {
+    rateLimit: {
+      max,
+      timeWindow,
+      keyGenerator: async (request: FastifyRequest) => {
+        const token = bearer(request);
+        return (token && (await readToken(config, token))) ?? request.ip;
+      },
+    },
+  },
+});
+
 /**
  * Who is asking? The signature alone is not enough: it stays valid for 15 minutes, and someone who
  * signs out or is removed must be stopped at once. So we also check that the session is still open.
  */
 export async function requireUser(pool: Pool, config: Config, request: FastifyRequest) {
-  const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
+  const token = bearer(request);
   if (!token) throw signedOut();
   const chainId = await readToken(config, token);
   if (!chainId) throw signedOut();

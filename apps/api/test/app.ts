@@ -17,7 +17,7 @@ export const testConfig = (env: Record<string, string> = {}) =>
 
 /** The real app on its own database. Texts are kept in `codes`, and logs in `logs`. */
 export async function createTestApp(env?: Record<string, string>, liveOptions?: LiveOptions) {
-  const { pool, drop } = await createTestDatabase();
+  const { pool, owner, drop } = await createTestDatabase();
   const codes: { phone: string; code: string }[] = [];
   const logs: string[] = [];
   const routes: string[] = [];
@@ -55,6 +55,8 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
       payload: body,
       remoteAddress: ip,
       headers: {
+        // What the host's proxy adds online. Ignored everywhere else.
+        'x-forwarded-proto': 'https',
         ...(token && { authorization: `Bearer ${token}` }),
         ...(cookie && { cookie }),
         ...(key && { 'idempotency-key': key }),
@@ -84,6 +86,7 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
   return {
     app,
     pool,
+    owner,
     config,
     routes,
     simulator,

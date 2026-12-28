@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { restoreSession, useAuth } from '@/auth/auth';
 import { useAppLock } from '@/auth/useAppLock';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
+import { useHiddenInAppSwitcher } from '@/privacy';
 import { queryClient } from '@/queries';
 import { keepSaved, loadSaved, wipeSaved } from '@/saved';
 import { color } from '@/theme';
@@ -47,6 +48,7 @@ export default function RootLayout() {
     return keepSaved();
   }, []);
   useNetwork();
+  useHiddenInAppSwitcher();
   useAppLock();
 
   const ready = fontsReady && status !== 'loading';

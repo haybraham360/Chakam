@@ -7,6 +7,11 @@ import { answered, noAnswer } from '@/connection';
 const devHost = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
 export const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? `http://${devHost}:4000`;
 
+// PINs and tokens go through here. Only a phone on the same Wi-Fi as the developer may skip HTTPS.
+if (!__DEV__ && !apiUrl.startsWith('https://')) {
+  throw new Error('Build with EXPO_PUBLIC_API_URL set to an https:// address.');
+}
+
 /** The server answered, and said no. */
 export class ApiError extends Error {
   constructor(

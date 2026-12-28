@@ -22,10 +22,11 @@ import { createTestDatabase } from './database';
 const FEE = 2_500;
 
 let pool: Pool;
+let owner: Pool;
 let drop: () => Promise<void>;
 
 beforeEach(async () => {
-  ({ pool, drop } = await createTestDatabase());
+  ({ pool, owner, drop } = await createTestDatabase());
 });
 afterEach(() => drop());
 
@@ -223,10 +224,10 @@ describe('history', () => {
     `update ledger_transactions set reference = 'changed'`,
     'delete from ledger_transactions',
     'truncate ledger_transactions cascade',
-  ])('cannot be changed: %s', async (sql) => {
+  ])('cannot be changed, even by the owner of the database: %s', async (sql) => {
     const shop = await newShop();
     await post(paymentReceived(shop, 500_000));
-    await expect(pool.query(sql)).rejects.toThrow('Ledger records cannot be changed');
+    await expect(owner.query(sql)).rejects.toThrow('Ledger records cannot be changed');
     expect(await count('ledger_entries')).toBe(2);
   });
 });

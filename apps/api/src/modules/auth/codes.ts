@@ -14,11 +14,6 @@ const MAX_TRIES = 5;
 
 export type SendCode = (phone: string, code: string) => void;
 
-/** Development only. In production the config insists on demo mode, which sends nothing. */
-export const printCode: SendCode = (phone, code) => {
-  console.log(`\n  Sign-in code for ${phone}: ${code}\n`);
-};
-
 /**
  * A plain hash of six digits can be undone by trying all million. Mixing in a secret that is not in
  * the database stops that. The phone is included, so a code only works for the number it went to.
