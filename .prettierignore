@@ -1,0 +1,12 @@
+node_modules
+.expo
+expo-env.d.ts
+package-lock.json
+PROJECT.md
+steps
+design
+assets
+apps/mobile/assets
+apps/mobile/AGENTS.md
+.claude
+.vscode

@@ -1,0 +1,20 @@
+name: chakam
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chakam
+      POSTGRES_PASSWORD: chakam # local development only
+      POSTGRES_DB: chakam_dev
+    ports:
+      - '127.0.0.1:5433:5432' # 5433, so it can run beside another PostgreSQL
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'chakam', '-d', 'chakam_test']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db:

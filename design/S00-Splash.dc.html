@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>00 Splash</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&amp;family=Unbounded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#FFFFFF}
+@keyframes coin{0%{transform:translate(70px,-90px)}45%{transform:translate(-7px,3px)}62%{transform:translate(3px,-2px)}100%{transform:translate(0,0)}}
+@keyframes hit{0%,42%{transform:scale(1)}52%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes name{0%,55%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:translateY(0)}}
+.coin{animation:coin 1.1s cubic-bezier(.3,.7,.3,1) both}
+.mark{animation:hit 1.1s ease-out both}
+.name{animation:name 1.3s ease-out both}
+@media (prefers-reduced-motion: reduce){.coin,.mark,.name{animation:none}}
+</style>
+</helmet>
+<a href="Main.dc.html" aria-label="Chakam. Continue to Welcome" style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #0B0C10; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; text-decoration: none"><svg class="mark" width="152" height="152" viewBox="5 9 88 88" aria-hidden="true" style="overflow: visible"><path d="M75.74 64.61A31 31 0 1 1 61.55 25.63" fill="none" stroke="#FFD02E" stroke-width="22"></path><circle cx="79.89" cy="41.03" r="13" fill="#3BE58B" class="coin"></circle></svg><div class="name" style="font-family: Unbounded, sans-serif; font-weight: 800; font-size: 42px; letter-spacing: -1.4px; line-height: 1">Chakam</div></a>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
