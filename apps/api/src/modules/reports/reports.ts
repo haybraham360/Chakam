@@ -94,11 +94,13 @@ export function describe({ action, who, about, sale, amountKobo }: Entry): strin
       return `${person} joined the shop`;
     case 'payment_recovered':
       return `Chakam added a payment of ${money} that had been missed`;
-    // These two are about the whole of Chakam, so no shop sees them.
+    // These are saved without a shop, so no shop sees them.
     case 'admin_signed_in':
       return 'An admin signed in';
     case 'reconciliation_run':
       return `The books for ${about} were checked`;
+    case 'flag_reviewed':
+      return 'An admin reviewed a flag';
     case 'staff_removed':
       return `${person} removed ${about ?? 'someone'} from the shop`;
   }

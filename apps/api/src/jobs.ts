@@ -4,6 +4,7 @@ import { PgBoss } from 'pg-boss';
 
 import type { Config } from './config';
 import { causeOf } from './errors';
+import { checkForFraud } from './modules/admin/flags';
 import { reconcileYesterday, type Books } from './modules/admin/reconcile';
 import type { Announce } from './modules/payments/live';
 import { processEvent, processWaitingEvents } from './modules/payments/process';
@@ -54,6 +55,7 @@ export async function startJobs({
     'process-waiting-events': () => processWaitingEvents(pool, providers, log, announce),
     'expire-sales': () => expireSales(pool, announce),
     'check-withdrawals': () => checkWithdrawals(payouts),
+    'check-for-fraud': () => checkForFraud(pool, log),
   };
 
   const boss = new PgBoss({ db: { executeSql: (text, values) => pool.query(text, values) } });

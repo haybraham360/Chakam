@@ -1,4 +1,4 @@
-import { adminSignInSchema } from '@chakam/shared';
+import { adminSignInSchema, reviewFlagSchema } from '@chakam/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -7,12 +7,15 @@ import type { Config } from '../../config';
 import { parse } from '../../errors';
 import type { Announce } from '../payments/live';
 import { COOKIE, requireAdmin, SESSION_HOURS, signInAdmin, signOutAdmin } from './admins';
+import { listFlags, reviewFlag } from './flags';
 import { latestRun, reconcile, recoverPayment, type Books } from './reconcile';
 
 type Options = { pool: Pool; config: Config; books: Books; announce: Announce };
 
 const readDay = (request: FastifyRequest) =>
   parse(z.object({ date: z.iso.date() }), request.params).date;
+const flagQuery = z.object({ show: z.enum(['waiting', 'reviewed']).default('waiting') });
+const flagParams = z.object({ id: z.uuid() });
 const recoverBody = z.object({ reference: z.string().min(1).max(200) });
 
 /** There is no route that edits a payment or a balance, on purpose. */
@@ -60,5 +63,17 @@ export function adminRoutes(app: FastifyInstance, { pool, config, books, announc
     return {
       run: await recoverPayment({ pool, books, announce }, readDay(request), reference, id),
     };
+  });
+
+  app.get('/admin/flags', async (request) => {
+    await requireAdmin(pool, request);
+    return listFlags(pool, parse(flagQuery, request.query).show);
+  });
+
+  app.post('/admin/flags/:id/review', async (request, reply) => {
+    const { id: adminId } = await requireAdmin(pool, request);
+    const { id } = parse(flagParams, request.params);
+    await reviewFlag(pool, id, adminId, parse(reviewFlagSchema, request.body));
+    return reply.code(204).send();
   });
 }

@@ -1,4 +1,4 @@
-import { reconcileResults, type LedgerChecks } from '@chakam/shared';
+import { reconcileResults, type FlagReason, type LedgerChecks } from '@chakam/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -235,6 +236,7 @@ export const auditLog = pgTable(
         'admin_signed_in',
         'reconciliation_run',
         'payment_recovered',
+        'flag_reviewed',
       ],
     }).notNull(),
     /** The person or bank it was about, as they were called then. */
@@ -296,12 +298,17 @@ export const withdrawals = pgTable(
     nextCheckAt: time('next_check_at'),
     /** Why a person must look at it. */
     reviewNote: text('review_note', { enum: ['no_answer', 'conflicting_result'] }),
+    /** When the fraud checks looked at it. */
+    checkedAt: time('checked_at'),
   },
   (table) => [
     index('withdrawals_shop').on(table.shopId, table.createdAt),
     index('withdrawals_unfinished')
       .on(table.nextCheckAt)
       .where(sql`${table.status} in ('created', 'processing')`),
+    index('withdrawals_unchecked')
+      .on(table.createdAt)
+      .where(sql`${table.checkedAt} is null`),
     check('withdrawals_amounts', sql`${table.amountKobo} > 0 and ${table.feeKobo} >= 0`),
   ],
 );
@@ -422,6 +429,8 @@ export const payments = pgTable(
     /** When the customer paid, by the provider's clock. createdAt is when we recorded it. */
     paidAt: time('paid_at').notNull(),
     createdAt: createdAt(),
+    /** When the fraud checks looked at it. */
+    checkedAt: time('checked_at'),
   },
   (table) => [
     // The second guard: the same payment is stored once, even under a different event.
@@ -429,6 +438,42 @@ export const payments = pgTable(
     index('payments_sale').on(table.saleId),
     index('payments_paid').on(table.provider, table.paidAt),
     index('payments_shop').on(table.shopId, table.createdAt, table.id),
+    index('payments_shop_paid').on(table.shopId, table.paidAt),
+    index('payments_unchecked')
+      .on(table.createdAt)
+      .where(sql`${table.checkedAt} is null`),
     check('payments_amount_positive', sql`${table.amountKobo} > 0`),
+  ],
+);
+
+/** Something for a person to look at. The money has already moved, and a flag never changes that. */
+export const flags = pgTable(
+  'flags',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id),
+    kind: text('kind', {
+      enum: ['large_payment', 'many_payments', 'new_bank_account'],
+    }).notNull(),
+    /** What set it off. One of the two. */
+    paymentId: uuid('payment_id').references(() => payments.id),
+    withdrawalId: uuid('withdrawal_id').references(() => withdrawals.id),
+    reason: jsonb('reason').$type<FlagReason>().notNull(),
+    createdAt: createdAt(),
+    reviewedAt: time('reviewed_at'),
+    reviewedBy: uuid('reviewed_by').references(() => admins.id),
+    result: text('result', { enum: ['fine', 'suspicious'] }),
+    note: text('note'),
+  },
+  (table) => [
+    // However often the checks run, the same thing is flagged once.
+    uniqueIndex('flags_payment').on(table.kind, table.paymentId),
+    uniqueIndex('flags_withdrawal').on(table.kind, table.withdrawalId),
+    index('flags_waiting')
+      .on(table.shopId)
+      .where(sql`${table.reviewedAt} is null`),
+    check('flags_about_one', sql`num_nonnulls(${table.paymentId}, ${table.withdrawalId}) = 1`),
   ],
 );

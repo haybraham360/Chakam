@@ -76,6 +76,33 @@ export function devRoutes(
     return { day, dropped: dropped.reference, invented: invented.reference };
   });
 
+  /** Five ordinary customers, one very large payment, then six quick ones from one sender. */
+  app.post('/dev/suspicious-payments', async (request, reply) => {
+    const { accountNumber } = parse(paymentBody.pick({ accountNumber: true }), request.body);
+    const names = ['Ngozi Eze', 'Musa Ibrahim', 'Kemi Ade', 'Emeka Obi', 'Halima Sani'];
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+    const all = [
+      ...names.map((name, i) => ({ name, amountKobo: 400_000 + i * 50_000, at: 90 - i * 10 })),
+      { name: 'Femi Cole', amountKobo: 200_000_000, at: 30 },
+      ...[6, 5, 4, 3, 2, 1].map((at) => ({ name: 'Sade Bello', amountKobo: 150_000, at })),
+    ];
+    for (const { name, amountKobo, at } of all) {
+      const payment = {
+        accountNumber,
+        amountKobo,
+        reference: `SIM-${randomBytes(6).toString('hex').toUpperCase()}`,
+        senderName: name,
+        senderBank: 'OPay',
+        paidAt: minutesAgo(at),
+      };
+      await simulator.takePayment(payment);
+      await simulator.deliver(
+        simulator.paymentWebhook({ ...payment, paidAt: payment.paidAt.toISOString() }),
+      );
+    }
+    return reply.code(204).send();
+  });
+
   const timers = new Set<NodeJS.Timeout>();
   app.addHook('onClose', async () => timers.forEach((timer) => clearTimeout(timer)));
 

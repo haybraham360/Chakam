@@ -1,13 +1,15 @@
 import { adminSchema } from '@chakam/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { ApiError, request } from './api';
+import { Flags, useFlags } from './Flags';
 import { Logo } from './Logo';
 import { Reconciliation } from './Reconciliation';
 
 export function App() {
   const queryClient = useQueryClient();
+  const page = usePage();
   const me = useQuery({
     queryKey: ['me'],
     queryFn: async () => {
@@ -44,17 +46,39 @@ export function App() {
     <div className="layout">
       <nav>
         <Logo />
-        <a href="/" aria-current="page">
+        <a href="#" aria-current={page === 'reconciliation' ? 'page' : undefined}>
           Reconciliation
+        </a>
+        <a href="#flags" aria-current={page === 'flags' ? 'page' : undefined}>
+          Flagged payments
+          <Waiting />
         </a>
         <div className="who">
           <span>{me.data.username}</span>
           <button onClick={signOut}>Sign out</button>
         </div>
       </nav>
-      <Reconciliation />
+      {page === 'flags' ? <Flags /> : <Reconciliation />}
     </div>
   );
+}
+
+const readPage = () => (window.location.hash === '#flags' ? 'flags' : 'reconciliation');
+
+/** The page is in the address, so Back and reload work. */
+function usePage() {
+  const [page, setPage] = useState(readPage);
+  useEffect(() => {
+    const changed = () => setPage(readPage());
+    window.addEventListener('hashchange', changed);
+    return () => window.removeEventListener('hashchange', changed);
+  }, []);
+  return page;
+}
+
+function Waiting() {
+  const count = useFlags('waiting').data?.waiting;
+  return count ? <span className="count">{count}</span> : null;
 }
 
 function SignIn({ onDone }: { onDone: () => Promise<unknown> }) {

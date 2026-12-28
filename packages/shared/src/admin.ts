@@ -57,3 +57,70 @@ export type ReconcileRun = z.infer<typeof reconcileRunSchema>;
 
 /** Null when that day has not been checked yet. */
 export const reconcileReplySchema = z.object({ run: reconcileRunSchema.nullable() });
+
+// ---- Flags
+
+/**
+ * Why something was flagged, with the numbers as they were then. A flag asks a person to look. It
+ * never stops or slows the money.
+ */
+export const flagReasonSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('large_payment'),
+    amountKobo: z.int(),
+    usualKobo: z.int(),
+    senderName: z.string(),
+    paidAt: z.string(),
+  }),
+  z.object({
+    kind: z.literal('many_payments'),
+    senderName: z.string(),
+    senderBank: z.string(),
+    count: z.int(),
+    totalKobo: z.int(),
+    /** The first and last of them. */
+    from: z.string(),
+    to: z.string(),
+  }),
+  z.object({
+    kind: z.literal('new_bank_account'),
+    amountKobo: z.int(),
+    /** The new account, then the one before it. */
+    account: z.string(),
+    before: z.string(),
+    changedAt: z.string(),
+    withdrawnAt: z.string(),
+  }),
+]);
+export type FlagReason = z.infer<typeof flagReasonSchema>;
+
+export const flagResultSchema = z.enum(['fine', 'suspicious']);
+export type FlagResult = z.infer<typeof flagResultSchema>;
+
+export const flagSchema = z.object({
+  id: z.string(),
+  shop: z.string(),
+  reason: flagReasonSchema,
+  createdAt: z.string(),
+  /** Null until a person has looked. */
+  review: z
+    .object({
+      result: flagResultSchema,
+      note: z.string().nullable(),
+      by: z.string(),
+      at: z.string(),
+    })
+    .nullable(),
+});
+export type Flag = z.infer<typeof flagSchema>;
+
+export const flagListSchema = z.object({
+  /** How many still wait for a person, even if the list is cut short. */
+  waiting: z.int(),
+  flags: z.array(flagSchema),
+});
+
+export const reviewFlagSchema = z.object({
+  result: flagResultSchema,
+  note: z.string().trim().max(500).default(''),
+});

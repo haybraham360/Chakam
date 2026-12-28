@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "break": "tsx src/breakBooks.ts",
+    "suspicious": "tsx src/suspiciousPayments.ts",
     "admin:add": "tsx --env-file=../../.env src/saveAdmin.ts"
   },
   "dependencies": {

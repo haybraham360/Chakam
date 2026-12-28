@@ -26,6 +26,7 @@ const access = {
     'POST /dev/reject-payout',
     'POST /dev/simulate-payment',
     'POST /dev/break-books',
+    'POST /dev/suspicious-payments',
   ],
   /** A shop's sign-in is worth nothing here, not even the owner's. */
   adminOnly: [
@@ -33,6 +34,8 @@ const access = {
     'GET /admin/reconciliation/:date',
     'POST /admin/reconciliation/:date/run',
     'POST /admin/reconciliation/:date/recover',
+    'GET /admin/flags',
+    'POST /admin/flags/:id/review',
   ],
   signedIn: ['PUT /me/pin', 'POST /me/pin/check', 'POST /shops', 'GET /shops/current'],
   staff: [
