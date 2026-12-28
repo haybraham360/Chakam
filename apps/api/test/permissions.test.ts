@@ -23,7 +23,6 @@ const access = {
     // Never loaded in production or on the demo.
     'POST /dev/evening-payouts',
     'POST /dev/simulator',
-    'POST /dev/reject-payout',
     'POST /dev/simulate-payment',
     'POST /dev/break-books',
     'POST /dev/suspicious-payments',
@@ -47,6 +46,7 @@ const access = {
     'GET /sales/:id',
     'POST /sales/:id/cancel',
     'POST /sales/:id/accept-part',
+    'POST /demo/pay',
   ],
   ownerOnly: [
     'GET /balance',
@@ -62,6 +62,7 @@ const access = {
     'DELETE /staff/:id',
     'GET /reports/daily',
     'GET /activity',
+    'POST /demo/withdrawals/:id/reject',
   ],
 };
 

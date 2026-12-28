@@ -4,6 +4,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import type { z } from 'zod';
 
+import type { Config } from '../../config';
 import { auditLog, memberships, sessions, shops, staffInvites, users } from '../../db/schema';
 import { withTransaction } from '../../db/transaction';
 import { ApiError } from '../../errors';
@@ -184,7 +185,19 @@ export async function isInAShop(db: NodePgDatabase, userId: string) {
  * next one is refused even though their token has minutes left. Gives the person's id, so their
  * live connection can be closed too.
  */
-export async function removeStaff(pool: Pool, { userId, shopId }: Owner, id: string) {
+export async function removeStaff(
+  pool: Pool,
+  config: Config,
+  { userId, shopId }: Owner,
+  id: string,
+) {
+  if (config.DEMO_MODE) {
+    throw new ApiError(
+      403,
+      'demo',
+      'Everyone shares this demo, so its staff login has to stay. In a real shop, they would be signed out at once.',
+    );
+  }
   return withTransaction(pool, async (tx) => {
     const db = drizzle(tx);
     const [removed] = await db

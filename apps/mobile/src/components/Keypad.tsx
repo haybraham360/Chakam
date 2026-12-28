@@ -1,6 +1,8 @@
+import { DEMO_PIN } from '@chakam/shared';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { isPublicDemo } from '@/demo';
 import { usePrivateScreen } from '@/privacy';
 import { color, font } from '@/theme';
 
@@ -73,14 +75,17 @@ export function PinDots({ filled, length = 4 }: PinDotsProps) {
   // Every screen that asks for a PIN shows these, so none can forget.
   usePrivateScreen();
   return (
-    <View
-      style={styles.dots}
-      accessible
-      accessibilityLabel={`PIN, ${filled} of ${length} digits entered`}
-    >
-      {Array.from({ length }, (_, index) => (
-        <View key={index} style={[styles.dot, index < filled && styles.dotFilled]} />
-      ))}
+    <View style={styles.pin}>
+      <View
+        style={styles.dots}
+        accessible
+        accessibilityLabel={`PIN, ${filled} of ${length} digits entered`}
+      >
+        {Array.from({ length }, (_, index) => (
+          <View key={index} style={[styles.dot, index < filled && styles.dotFilled]} />
+        ))}
+      </View>
+      {isPublicDemo && <AppText style={styles.demo}>The demo PIN is {DEMO_PIN}</AppText>}
     </View>
   );
 }
@@ -97,6 +102,8 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: color.raised },
   digit: { fontFamily: font.semibold, fontSize: 25, lineHeight: 32 },
+  pin: { gap: 18 },
+  demo: { textAlign: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 18 },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: color.border },
   dotFilled: { borderColor: color.yellow, backgroundColor: color.yellow },

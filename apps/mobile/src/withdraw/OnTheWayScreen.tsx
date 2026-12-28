@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
+import { hasDemoTools } from '@/demo';
 import { rejectPayout } from '@/queries';
 import { color, font, space } from '@/theme';
 
@@ -24,7 +25,7 @@ export function OnTheWayScreen({
   withdrawal: Withdrawal;
   onLeave: () => void;
 }) {
-  const { bank, amountKobo, feeKobo, createdAt, sentAt, arrivedAt, reference } = withdrawal;
+  const { bank, amountKobo, feeKobo, createdAt, sentAt, arrivedAt, id } = withdrawal;
   const total = formatNaira(amountKobo + feeKobo);
   const slow = useIsSlow(createdAt) && !arrivedAt;
 
@@ -33,11 +34,11 @@ export function OnTheWayScreen({
       footer={
         <>
           <Button title="Done" onPress={onLeave} />
-          {__DEV__ && !arrivedAt && (
+          {hasDemoTools && !arrivedAt && (
             <Button
               title="Demo: bank rejects it"
               variant="text"
-              onPress={() => rejectPayout(reference).catch(() => {})}
+              onPress={() => rejectPayout(id).catch(() => {})}
             />
           )}
         </>

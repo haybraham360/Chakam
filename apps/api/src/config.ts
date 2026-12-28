@@ -1,4 +1,3 @@
-import { phoneSchema } from '@chakam/shared';
 import { z } from 'zod';
 
 // An empty value in .env means "not set".
@@ -23,12 +22,11 @@ const schema = z
     /** Where the host's proxy calls from. Private addresses, which nobody outside can have. */
     TRUSTED_PROXIES: optional.transform((value) => value ?? 'loopback,linklocal,uniquelocal'),
     WITHDRAWAL_FEE_KOBO: z.coerce.number().int().nonnegative().default(2500),
-    // The public demo. Only these numbers can sign in, with the code 000000.
+    // The public demo. Only the two numbers in packages/shared/src/demo.ts can sign in.
     DEMO_MODE: z
       .enum(['true', 'false', ''])
       .optional()
       .transform((value) => value === 'true'),
-    DEMO_PHONES: optional.transform((value) => value?.split(',') ?? []).pipe(z.array(phoneSchema)),
   })
   .refine((config) => config.NODE_ENV !== 'production' || config.DEMO_MODE, {
     path: ['DEMO_MODE'],
@@ -40,6 +38,9 @@ export type Config = z.infer<typeof schema>;
 /** Only here may we do unsafe things to make testing easy. */
 export const isDevelopment = (config: Config) =>
   config.NODE_ENV !== 'production' && !config.DEMO_MODE;
+
+/** The pretend customer and the pretend bank. In the online demo too, but never with real money. */
+export const hasDemoTools = (config: Config) => config.DEMO_MODE || isDevelopment(config);
 
 /** Reports which names are wrong, never their values, so secrets stay out of logs. */
 export function loadConfig(env: Record<string, string | undefined>): Config {

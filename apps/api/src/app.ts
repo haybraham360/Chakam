@@ -5,12 +5,13 @@ import type { Health } from '@chakam/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
 
-import { isDevelopment, type Config } from './config';
+import { hasDemoTools, isDevelopment, type Config } from './config';
 import { ApiError, handleErrors } from './errors';
 import { safeError } from './logging';
 import { adminRoutes } from './modules/admin/routes';
 import type { SendCode } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
+import { demoRoutes } from './modules/demo/routes';
 import { devRoutes } from './modules/dev/routes';
 import { LiveUpdates, liveRoutes } from './modules/payments/live';
 import { paymentRoutes } from './modules/payments/routes';
@@ -119,6 +120,7 @@ export function buildApp({
       books: { name: 'simulator', provider },
       announce: live.announce,
     });
+    if (hasDemoTools(config)) demoRoutes(scope, { pool, config, simulator: provider });
     if (isDevelopment(config)) {
       devRoutes(scope, {
         simulator: provider,

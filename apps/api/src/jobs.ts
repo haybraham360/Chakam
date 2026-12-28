@@ -6,12 +6,14 @@ import type { Config } from './config';
 import { causeOf } from './errors';
 import { checkForFraud } from './modules/admin/flags';
 import { reconcileYesterday, type Books } from './modules/admin/reconcile';
+import { ensureDemo, resetDemo } from './modules/demo/reset';
 import type { Announce } from './modules/payments/live';
 import { processEvent, processWaitingEvents } from './modules/payments/process';
 import { expireSales } from './modules/sales/sales';
 import { finishPendingShops } from './modules/shops/shops';
 import { runEveningPayouts } from './modules/withdrawals/evening';
 import { checkWithdrawals, sendWithdrawal } from './modules/withdrawals/payouts';
+import type { Simulator } from './providers/simulator';
 import type { AccountProvider, PayoutProvider, WebhookProviders } from './providers/types';
 
 type Options = {
@@ -22,6 +24,8 @@ type Options = {
   payouts: PayoutProvider;
   books: Books;
   announce: Announce;
+  /** Only the online demo. Its data starts again every night. */
+  demo?: { simulator: Simulator; disconnect: (userId: string) => void };
   log: FastifyBaseLogger;
 };
 
@@ -32,6 +36,9 @@ const EVENING_PAYOUTS = 'evening-payouts';
 /** 2:00 AM, then twice more in case the provider was down. A finished day is not checked again. */
 const NIGHT = '0,20,40 2 * * *';
 const RECONCILE = 'reconcile';
+/** 3:00 AM, after the day before has been reconciled. */
+const DEMO_NIGHT = '0 3 * * *';
+const RESET_DEMO = 'reset-demo';
 const PROCESS_EVENT = 'process-event';
 const SEND_WITHDRAWAL = 'send-withdrawal';
 
@@ -47,6 +54,7 @@ export async function startJobs({
   payouts: provider,
   books,
   announce,
+  demo,
   log,
 }: Options) {
   const payouts = { pool, provider, announce, log };
@@ -105,6 +113,17 @@ export async function startJobs({
   await boss.createQueue(RECONCILE);
   await boss.work(RECONCILE, () => reconcileYesterday(pool, books, log));
   await boss.schedule(RECONCILE, NIGHT, null, { tz: 'Africa/Lagos' });
+
+  if (demo) {
+    const options = { pool, config, log, ...demo };
+    await boss.createQueue(RESET_DEMO);
+    // Only the nightly one always starts again. A restart of the server keeps today's data.
+    await boss.work<{ start?: boolean }>(RESET_DEMO, async ([job]) =>
+      job?.data?.start ? ensureDemo(options) : resetDemo(options),
+    );
+    await boss.schedule(RESET_DEMO, DEMO_NIGHT, null, { tz: 'Africa/Lagos' });
+    await boss.send(RESET_DEMO, { start: true });
+  }
 
   return {
     sendWithdrawal: send,

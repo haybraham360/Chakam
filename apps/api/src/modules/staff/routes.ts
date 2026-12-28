@@ -40,7 +40,7 @@ export function staffRoutes(app: FastifyInstance, { pool, config, live }: Option
 
   app.delete('/staff/:id', async (request, reply) => {
     const owner = await requireAccess(pool, config, request, 'manage_staff');
-    const userId = await removeStaff(pool, owner, readId(request));
+    const userId = await removeStaff(pool, config, owner, readId(request));
     // Only after it is saved, so a phone that reconnects at once is refused.
     live.disconnect(userId);
     return reply.code(204).send();

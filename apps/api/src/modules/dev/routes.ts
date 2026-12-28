@@ -41,13 +41,6 @@ export function devRoutes(
     return reply.code(204).send();
   });
 
-  app.post('/dev/reject-payout', async (request, reply) => {
-    await simulator.rejectPayout(
-      parse(z.object({ reference: z.string() }), request.body).reference,
-    );
-    return reply.code(204).send();
-  });
-
   /** One lost webhook and one invented payment, dated yesterday, for reconciliation to find. */
   app.post('/dev/break-books', async (request) => {
     const { accountNumber } = parse(paymentBody.pick({ accountNumber: true }), request.body);

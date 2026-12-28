@@ -1,5 +1,6 @@
 export * from './admin';
 export * from './auth';
+export * from './demo';
 export * from './health';
 export * from './money';
 export * from './payments';

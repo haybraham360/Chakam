@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
+import { DEMO_CODE, isDemoPhone } from '@chakam/shared';
 import { and, count, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
@@ -24,8 +25,8 @@ function hashCode(config: Config, phone: string, code: string) {
 
 /** Gives back the code, so the route can show it in development. */
 export async function requestCode(pool: Pool, config: Config, send: SendCode, phone: string) {
-  const isDemo = config.DEMO_MODE && config.DEMO_PHONES.includes(phone);
-  const code = isDemo ? '000000' : String(randomInt(1_000_000)).padStart(6, '0');
+  const isDemo = config.DEMO_MODE && isDemoPhone(phone);
+  const code = isDemo ? DEMO_CODE : String(randomInt(1_000_000)).padStart(6, '0');
 
   await withTransaction(pool, async (tx) => {
     const db = drizzle(tx);
@@ -37,7 +38,8 @@ export async function requestCode(pool: Pool, config: Config, send: SendCode, ph
       .where(
         and(eq(loginCodes.phone, phone), gt(loginCodes.createdAt, sql`now() - interval '1 hour'`)),
       );
-    if ((recent?.total ?? 0) >= CODES_PER_HOUR) {
+    // Every visitor shares the demo's numbers, and its code is no secret.
+    if (!isDemo && (recent?.total ?? 0) >= CODES_PER_HOUR) {
       throw new ApiError(
         429,
         'too_many_requests',

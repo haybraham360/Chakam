@@ -20,6 +20,7 @@ import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { useOffline } from '@/connection';
+import { hasDemoTools } from '@/demo';
 import { cancelSale, payAsCustomer, usePayments } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 
@@ -70,21 +71,19 @@ export function WaitingScreen({ sale, shop, onLeave }: Props) {
               onPress={() => router.push({ pathname: '/match/[id]', params: { id: toCheck.id } })}
             />
           )}
-          {__DEV__ && account && (
+          {hasDemoTools && account && (
             <Button
               title="Demo: customer pays"
               variant="black"
-              onPress={() => attempt(() => payAsCustomer(account.number, left))}
+              onPress={() => attempt(() => payAsCustomer(left))}
             />
           )}
-          {__DEV__ && account && !toCheck && (
+          {hasDemoTools && account && !toCheck && (
             <Button
               title="Demo: pay only part"
               variant="text"
               onBright
-              onPress={() =>
-                attempt(() => payAsCustomer(account.number, Math.ceil((left * 0.6) / 100) * 100))
-              }
+              onPress={() => attempt(() => payAsCustomer(Math.ceil((left * 0.6) / 100) * 100))}
             />
           )}
           {sale.status === 'waiting' && (

@@ -1,3 +1,4 @@
+import { DEMO_OWNER } from '@chakam/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestApp, type TestApp } from './app';
@@ -41,9 +42,9 @@ describe('POST /auth/code', () => {
     { DEMO_MODE: 'true' },
     { DEMO_MODE: 'true', NODE_ENV: 'production' },
   ])('never gives the code away with %j', async (env) => {
-    const demo = await createTestApp({ ...env, DEMO_PHONES: phone });
+    const demo = await createTestApp(env);
     try {
-      const reply = await demo.call('POST', '/auth/code', { phone });
+      const reply = await demo.call('POST', '/auth/code', { phone: DEMO_OWNER.phone });
       expect(reply.body).toEqual({ sent: true });
     } finally {
       await demo.close();
@@ -380,16 +381,16 @@ describe('server logs', () => {
 
 describe('demo mode', () => {
   it('accepts 000000 for demo numbers only, and says nothing about the others', async () => {
-    const demo = await createTestApp({ DEMO_MODE: 'true', DEMO_PHONES: '08030000001,08030000002' });
+    const demo = await createTestApp({ DEMO_MODE: 'true' });
     try {
-      const known = await demo.call('POST', '/auth/code', { phone: '08030000001' });
+      const known = await demo.call('POST', '/auth/code', { phone: DEMO_OWNER.phone });
       const other = await demo.call('POST', '/auth/code', { phone });
       expect(known).toEqual(other);
       expect(demo.codes).toHaveLength(0);
 
       const verify = (number: string) =>
         demo.call('POST', '/auth/verify', { phone: number, code: '000000' });
-      expect((await verify('08030000001')).status).toBe(200);
+      expect((await verify(DEMO_OWNER.phone)).status).toBe(200);
       expect((await verify(phone)).body.error).toBe('wrong_code');
     } finally {
       await demo.close();

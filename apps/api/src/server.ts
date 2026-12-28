@@ -33,6 +33,9 @@ const jobs = await startJobs({
   payouts: provider,
   books: { name: 'simulator', provider },
   announce: live.announce,
+  demo: config.DEMO_MODE
+    ? { simulator: provider, disconnect: (userId) => live.disconnect(userId) }
+    : undefined,
   log: app.log,
 });
 

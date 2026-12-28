@@ -1,4 +1,11 @@
-import { codeSchema, phoneSchema, pinSchema, type CodeSent, type SignIn } from '@chakam/shared';
+import {
+  codeSchema,
+  DEMO_PIN,
+  phoneSchema,
+  pinSchema,
+  type CodeSent,
+  type SignIn,
+} from '@chakam/shared';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { FastifyInstance } from 'fastify';
@@ -7,7 +14,7 @@ import { z } from 'zod';
 
 import { isDevelopment, type Config } from '../../config';
 import { users } from '../../db/schema';
-import { parse } from '../../errors';
+import { ApiError, parse } from '../../errors';
 import { acceptInvite } from '../staff/staff';
 import { requestCode, useCode, type SendCode } from './codes';
 import { checkPin, savePin } from './pin';
@@ -87,6 +94,10 @@ export function authRoutes(
 
   app.put('/me/pin', perPhone(config, 30, '1 hour'), async (request, reply) => {
     const { userId } = await requireUser(pool, config, request);
+    // Visitors share these logins, so one of them must not lock out the rest.
+    if (config.DEMO_MODE) {
+      throw new ApiError(403, 'demo', `Everyone shares this demo, so its PIN stays ${DEMO_PIN}.`);
+    }
     await savePin(pool, config, userId, parse(pinBody, request.body));
     return reply.code(204).send();
   });

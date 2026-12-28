@@ -145,16 +145,17 @@ export const acceptPart = (id: string) => changeSale(`/sales/${id}/accept-part`,
 export const matchPayment = (paymentId: string, saleId: string) =>
   changeSale(`/payments/${paymentId}/match`, { saleId });
 
-/** Development only: the simulator sends the transfer a customer would. */
-export const payAsCustomer = (accountNumber: string, amountKobo: number) =>
-  request('/dev/simulate-payment', { method: 'POST', body: { accountNumber, amountKobo } });
+/** Demo only: a pretend customer pays this shop. */
+export const payAsCustomer = (amountKobo: number) =>
+  authedRequest('/demo/pay', { method: 'POST', body: { amountKobo } });
 
 export type PayoutMode = 'success' | 'failed' | 'reversed' | 'no_answer' | 'webhook_first';
 /** Development only: how the pretend bank will behave from now on. */
 export const setPayoutMode = (payouts: PayoutMode) =>
   request('/dev/simulator', { method: 'POST', body: { payouts } });
-export const rejectPayout = (reference: string) =>
-  request('/dev/reject-payout', { method: 'POST', body: { reference } });
+/** Demo only: the pretend bank refuses a withdrawal that is on its way. */
+export const rejectPayout = (withdrawalId: string) =>
+  authedRequest(`/demo/withdrawals/${withdrawalId}/reject`, { method: 'POST', body: {} });
 
 // ---- Withdrawals
 
