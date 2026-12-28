@@ -10,3 +10,4 @@ apps/mobile/assets
 apps/mobile/AGENTS.md
 .claude
 .vscode
+apps/api/migrations
