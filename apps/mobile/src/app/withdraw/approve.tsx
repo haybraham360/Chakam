@@ -13,10 +13,14 @@ import { ErrorText } from '@/components/ErrorText';
 import { Keypad, PinDots } from '@/components/Keypad';
 import { LoadingState } from '@/components/LoadingState';
 import { Screen } from '@/components/Screen';
+import { EmptyState } from '@/components/States';
+import { useOffline } from '@/connection';
 import { createWithdrawal, useWithdrawalSetup } from '@/queries';
 import { space } from '@/theme';
 
 const RETRY_MS = 3000;
+/** After this it is never sent again. Money leaving long after the tap would be a surprise. */
+const STOP_AFTER = 60_000;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function Approve() {
@@ -38,6 +42,8 @@ function EnterPin({ amountKobo, ...latest }: Props) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string>();
   const [checking, setChecking] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  const offline = useOffline();
 
   const open = useRef(true);
   useEffect(() => {
@@ -48,6 +54,7 @@ function EnterPin({ amountKobo, ...latest }: Props) {
   async function approve() {
     setError(undefined);
     let lostReply = false;
+    const tapped = Date.now();
     while (open.current) {
       try {
         const { id } = await createWithdrawal(
@@ -71,14 +78,28 @@ function EnterPin({ amountKobo, ...latest }: Props) {
           );
           return;
         }
-        // No answer is not a no. Ask again with the same key until there is one.
+        // No answer is not a no. Ask again with the same key for a short time.
         lostReply = true;
         setChecking(true);
         await wait(RETRY_MS);
+        // The clock also catches a phone that slept through the wait.
+        if (Date.now() - tapped > STOP_AFTER) return setGaveUp(true);
       }
     }
   }
 
+  if (gaveUp) {
+    return (
+      <Screen footer={<Button title="Go to Home" onPress={() => router.dismissTo('/home')} />}>
+        <View style={styles.checking} accessibilityLiveRegion="polite">
+          <EmptyState
+            icon="offline"
+            message="We don’t know if your withdrawal went through. We’ve stopped trying, so it won’t be sent later. When you’re connected, look on Home before you start another one."
+          />
+        </View>
+      </Screen>
+    );
+  }
   if (checking) {
     return (
       <Screen>
@@ -88,8 +109,8 @@ function EnterPin({ amountKobo, ...latest }: Props) {
             <LoadingState message="We’re checking your withdrawal" />
           </View>
           <AppText tone="muted" style={styles.center}>
-            Your internet dropped before we got an answer. Keep this open, and don’t start another
-            one. It can’t be sent twice from here.
+            Your internet dropped before we got an answer. We’ll keep checking for a minute. Don’t
+            start another one.
           </AppText>
         </View>
       </Screen>
@@ -107,9 +128,10 @@ function EnterPin({ amountKobo, ...latest }: Props) {
             }}
             onDelete={() => setPin((current) => current.slice(0, -1))}
           />
+          {offline && <ErrorText>No internet. You can withdraw when you’re connected.</ErrorText>}
           <Button
             title={`Withdraw ${formatNaira(amountKobo)}`}
-            disabled={pin.length < 4}
+            disabled={pin.length < 4 || offline}
             onPress={approve}
           />
         </View>

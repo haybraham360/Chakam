@@ -9,15 +9,21 @@ import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
 import { LoadingState } from '@/components/LoadingState';
+import { OfflineCounter } from '@/components/Offline';
 import { PaymentRow } from '@/components/PaymentRow';
 import { Screen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
+import { useOffline } from '@/connection';
 import { useConnected } from '@/live';
 import { useOpenSales, usePayments, useShop } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 
+export default function Sell() {
+  return useOffline() ? <OfflineCounter /> : <Counter />;
+}
+
 /** Screen 10 */
-export default function Counter() {
+function Counter() {
   const { data: shop } = useShop();
   const { data: sales, error, refetch } = useOpenSales();
   const landed = usePayments('all').data?.pages[0]?.payments.slice(0, 3) ?? [];

@@ -14,7 +14,9 @@ import { restoreSession, useAuth } from '@/auth/auth';
 import { useAppLock } from '@/auth/useAppLock';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { queryClient } from '@/queries';
+import { keepSaved, loadSaved, wipeSaved } from '@/saved';
 import { color } from '@/theme';
+import { useNetwork } from '@/useNetwork';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -41,8 +43,10 @@ export default function RootLayout() {
   const { status } = useAuth();
   const start = startScreens[status];
   useEffect(() => {
-    restoreSession();
+    void loadSaved().then(restoreSession);
+    return keepSaved();
   }, []);
+  useNetwork();
   useAppLock();
 
   const ready = fontsReady && status !== 'loading';
@@ -54,7 +58,9 @@ export default function RootLayout() {
 
   // The next person to sign in on this phone must not see this shop.
   useEffect(() => {
-    if (status === 'signedOut') queryClient.clear();
+    if (status !== 'signedOut') return;
+    queryClient.clear();
+    void wipeSaved();
   }, [status]);
 
   return (

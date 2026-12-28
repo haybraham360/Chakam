@@ -17,6 +17,7 @@ import { messageFor } from '@/api';
 import { AppText } from '@/components/AppText';
 import { useTabBarSpace } from '@/components/FloatingTabBar';
 import { LoadingState } from '@/components/LoadingState';
+import { OfflineNote } from '@/components/Offline';
 import { PaymentRow } from '@/components/PaymentRow';
 import { EmptyState, ErrorState } from '@/components/States';
 import { usePayments } from '@/queries';
@@ -56,6 +57,9 @@ export default function Payments() {
             </Pressable>
           );
         })}
+      </View>
+      <View style={styles.offline}>
+        <OfflineNote />
       </View>
       {/* The key gives each filter its own list, starting at the top. */}
       <PaymentList key={filter} filter={filter} />
@@ -209,6 +213,7 @@ const styles = StyleSheet.create({
   },
   selected: { backgroundColor: color.text },
   filterText: { fontFamily: font.semibold, fontSize: 15, lineHeight: 21 },
+  offline: { paddingHorizontal: space.xl },
   message: { paddingHorizontal: space.xl },
   list: { flexGrow: 1, paddingHorizontal: space.xl },
   day: {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { messageFor } from '@/api';
+import { ApiError, messageFor } from '@/api';
 import { signOut, unlockWithBiometrics, unlockWithPin, useAuth } from '@/auth/auth';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -28,9 +28,18 @@ export default function Unlock() {
     if (pin.length < 4) return;
     unlockWithPin(pin).catch((failure) => {
       setPin('');
-      setError(messageFor(failure));
+      // The PIN is checked by the server and never kept here, so only a fingerprint works offline.
+      setError(
+        failure instanceof ApiError
+          ? messageFor(failure)
+          : `No internet, so we can’t check your PIN. ${
+              biometrics
+                ? 'Use your fingerprint or face to see your last payments.'
+                : 'Try again when you’re connected.'
+            }`,
+      );
     });
-  }, [pin]);
+  }, [pin, biometrics]);
 
   return (
     <Screen

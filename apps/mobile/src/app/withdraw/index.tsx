@@ -23,6 +23,7 @@ import { Keypad } from '@/components/Keypad';
 import { LoadingState } from '@/components/LoadingState';
 import { Screen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
+import { useOffline } from '@/connection';
 import { useWithdrawalSetup } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 import { deleteDigit, typeAmount } from '@/typeAmount';
@@ -66,6 +67,7 @@ function ChooseAmount({ setup }: { setup: WithdrawalSetup }) {
   const [kobo, setKobo] = useState(0);
   const [error, setError] = useState<string>();
   const { bankAccount } = setup;
+  const offline = useOffline();
 
   function change(next: number) {
     setError(undefined);
@@ -108,10 +110,11 @@ function ChooseAmount({ setup }: { setup: WithdrawalSetup }) {
             onDelete={() => change(deleteDigit(kobo))}
           />
           {__DEV__ && <DemoBank />}
+          {offline && <ErrorText>No internet. You can withdraw when you’re connected.</ErrorText>}
           {bankAccount ? (
             <Button
               title={bankAccount.ready ? 'Continue' : `Ready ${readyAt(bankAccount)}`}
-              disabled={!bankAccount.ready}
+              disabled={!bankAccount.ready || offline}
               onPress={next}
             />
           ) : (

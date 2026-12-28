@@ -19,6 +19,7 @@ import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
+import { useOffline } from '@/connection';
 import { cancelSale, payAsCustomer, usePayments } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 
@@ -28,6 +29,7 @@ type Props = { sale: Sale; shop: Shop; onLeave: () => void };
 export function WaitingScreen({ sale, shop, onLeave }: Props) {
   useKeepAwake();
   const [error, setError] = useState<string>();
+  const offline = useOffline();
   const left = leftToPay(sale);
   const unclear = sale.possiblePayments[0];
   // A customer may send the wrong amount. Without this, staff would only see "No money yet".
@@ -136,14 +138,21 @@ export function WaitingScreen({ sale, shop, onLeave }: Props) {
       )}
 
       <View style={styles.status} accessibilityLiveRegion="polite">
-        <Icon name={unclear ? 'alert' : 'clock'} size={46} tone="ground" weight={2.4} />
+        <Icon
+          name={offline ? 'offline' : unclear ? 'alert' : 'clock'}
+          size={46}
+          tone="ground"
+          weight={2.4}
+        />
         <AppText variant="title" tone="ground" style={styles.statusTitle}>
-          {unclear ? 'Which sale is it?' : 'No money yet'}
+          {offline ? 'No internet' : unclear ? 'Which sale is it?' : 'No money yet'}
         </AppText>
         <AppText tone="ground" style={[styles.medium, styles.center]}>
-          {unclear
-            ? `${formatNaira(unclear.amountKobo)} from ${unclear.senderName} landed. Choose which sale it is for. Don’t hand over the goods yet.`
-            : 'Don’t hand over the goods. This screen turns green when it lands.'}
+          {offline
+            ? 'We can’t see new payments. Don’t hand over the goods, and don’t rely on a screenshot. We’ll check again when you’re connected.'
+            : unclear
+              ? `${formatNaira(unclear.amountKobo)} from ${unclear.senderName} landed. Choose which sale it is for. Don’t hand over the goods yet.`
+              : 'Don’t hand over the goods. This screen turns green when it lands.'}
         </AppText>
       </View>
     </Screen>

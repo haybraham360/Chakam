@@ -11,15 +11,22 @@ type Props = {
   onPress: () => void;
   /** See-through, for the berry glow on Home. */
   onGlow?: boolean;
+  disabled?: boolean;
 };
 
-export function RoundAction({ icon, label, onPress, onGlow = false }: Props) {
+export function RoundAction({ icon, label, onPress, onGlow = false, disabled = false }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.action,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
     >
       <View style={[styles.circle, onGlow && styles.glow]}>
         <Icon name={icon} size={24} />
@@ -44,4 +51,5 @@ const styles = StyleSheet.create({
   glow: { backgroundColor: 'rgba(11,12,16,0.42)' },
   label: { fontFamily: font.medium, textAlign: 'center' },
   pressed: { opacity: 0.75 },
+  disabled: { opacity: 0.4 },
 });

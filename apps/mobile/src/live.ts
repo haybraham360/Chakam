@@ -4,7 +4,8 @@ import { AppState } from 'react-native';
 
 import { apiUrl } from '@/api';
 import { getAccessToken, renewAccessToken } from '@/auth/auth';
-import { refreshMoney } from '@/queries';
+import { answered } from '@/connection';
+import { refreshMoney, stillUpToDate } from '@/queries';
 
 const liveUrl = `${apiUrl.replace(/^http/, 'ws')}/live`;
 const POLL = 15_000;
@@ -67,6 +68,8 @@ function startLive() {
       socket = null;
       clearTimeout(silence);
       current.close();
+      // Find out now whether it is only this connection or the whole internet.
+      if (connected) void refreshMoney();
       setConnected(false);
       startPolling();
       // If this fails they are offline or signed out, and normal requests deal with both.
@@ -87,9 +90,11 @@ function startLive() {
     current.onmessage = ({ data }) => {
       if (socket !== current) return;
       heard();
+      answered();
       const message = liveMessageSchema.safeParse(JSON.parse(String(data)));
       const type = message.data?.type;
       if (type && type !== 'ready' && type !== 'ping') void refreshSoon();
+      if (type === 'ping' && !again) stillUpToDate();
       if (type === 'ready') {
         failures = 0;
         setConnected(true);

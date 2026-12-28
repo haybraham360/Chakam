@@ -13,6 +13,7 @@ import {
   withdrawalSetupSchema,
   withdrawalsSchema,
   type PaymentFilter,
+  type PaymentPage,
   type Sale,
   type Shop,
   type Withdrawal,
@@ -33,7 +34,7 @@ export const queryClient = new QueryClient({
   },
 });
 
-const shopKey = ['shop'];
+export const shopKey = ['shop'];
 
 export function useShop() {
   return useQuery({
@@ -52,21 +53,31 @@ export async function createShop(body: { shopName: string; ownerName: string; bv
 
 // Everything that changes when money lands. One key at the front refreshes it all together.
 const moneyKey = 'money';
+export const balanceKey = [moneyKey, 'balance'];
+export const paymentsKey = (filter: PaymentFilter) => [moneyKey, 'payments', filter];
 const get = (path: string) => authedRequest(path, { method: 'GET' });
 
 /** Fetches again what is on the screen now, and the rest when it is next opened. */
 export const refreshMoney = () => queryClient.invalidateQueries({ queryKey: [moneyKey] });
 
+/** Nothing has changed since the last answer, so what is on the screen is true as of now. */
+export function stillUpToDate() {
+  const key = paymentsKey('all');
+  const state = queryClient.getQueryState(key);
+  if (state?.status !== 'success' || state.isInvalidated || state.fetchStatus !== 'idle') return;
+  queryClient.setQueryData(key, (payments: unknown) => payments);
+}
+
 export function useBalance() {
   return useQuery({
-    queryKey: [moneyKey, 'balance'],
+    queryKey: balanceKey,
     queryFn: async () => balanceSchema.parse(await get('/balance')),
   });
 }
 
 export function usePayments(filter: PaymentFilter) {
   return useInfiniteQuery({
-    queryKey: [moneyKey, 'payments', filter],
+    queryKey: paymentsKey(filter),
     queryFn: async ({ pageParam }) => {
       const cursor = pageParam ? `&cursor=${pageParam}` : '';
       return paymentPageSchema.parse(await get(`/payments?filter=${filter}${cursor}`));
@@ -76,6 +87,8 @@ export function usePayments(filter: PaymentFilter) {
   });
 }
 
+const listed = () => queryClient.getQueryData<{ pages: PaymentPage[] }>(paymentsKey('all'));
+
 export function usePayment(id: string) {
   return useQuery({
     queryKey: [moneyKey, 'payment', id],
@@ -83,6 +96,12 @@ export function usePayment(id: string) {
       const reply = await get(`/payments/${encodeURIComponent(id)}`);
       return paymentReplySchema.parse(reply).payment;
     },
+    // Opens from the list with no internet. It is still checked with the server when there is.
+    initialData: () =>
+      listed()
+        ?.pages.flatMap((page) => page.payments)
+        .find((p) => p.id === id),
+    initialDataUpdatedAt: () => queryClient.getQueryState(paymentsKey('all'))?.dataUpdatedAt,
   });
 }
 

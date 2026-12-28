@@ -1,4 +1,11 @@
-import { formatNaira, formatTime, speakNaira, type Withdrawal } from '@chakam/shared';
+import {
+  formatDay,
+  formatNaira,
+  formatTime,
+  lagosDay,
+  speakNaira,
+  type Withdrawal,
+} from '@chakam/shared';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -9,11 +16,13 @@ import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
 import { LoadingState } from '@/components/LoadingState';
+import { OfflineNote } from '@/components/Offline';
 import { PaymentRow } from '@/components/PaymentRow';
 import { RoundAction } from '@/components/RoundAction';
 import { Screen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
 import { TestMoney } from '@/components/TestMoney';
+import { useOffline } from '@/connection';
 import { useBalance, usePayments, useShop, useWithdrawals } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 
@@ -27,10 +36,12 @@ export default function Home() {
   const { data: shop } = useShop();
   const balance = useBalance();
   const payments = usePayments('all');
+  const offline = useOffline();
 
   if (!shop) return null;
   const latest = payments.data?.pages[0]?.payments.slice(0, LATEST);
   const error = balance.error ?? payments.error;
+  const day = formatDay(lagosDay(balance.dataUpdatedAt));
 
   return (
     <Screen
@@ -50,10 +61,14 @@ export default function Home() {
         </View>
       }
     >
+      <OfflineNote />
       {balance.data && latest ? (
         <>
           <View style={styles.today}>
-            <AppText style={styles.received}>Received today</AppText>
+            <AppText style={styles.received}>
+              {/* A saved total may be from an earlier day. */}
+              Received {day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : `on ${day}`}
+            </AppText>
             <Amount kobo={balance.data.today.totalKobo} />
             <AppText>
               {balance.data.today.count === 1
@@ -67,9 +82,16 @@ export default function Home() {
               onGlow
               icon="plus"
               label="New sale"
+              disabled={offline}
               onPress={() => router.push('/new-sale')}
             />
-            <RoundAction onGlow icon="down" label="Withdraw" onPress={openWithdraw} />
+            <RoundAction
+              onGlow
+              icon="down"
+              label="Withdraw"
+              disabled={offline}
+              onPress={openWithdraw}
+            />
             <RoundAction onGlow icon="share" label="My number" onPress={openNumber} />
             <RoundAction onGlow icon="chart" label="Report" onPress={openReport} />
           </View>
@@ -89,6 +111,8 @@ export default function Home() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Ready to withdraw: ${speakNaira(balance.data.availableKobo)}`}
+              accessibilityState={{ disabled: offline }}
+              disabled={offline}
               onPress={openWithdraw}
               style={({ pressed }) => [styles.withdraw, pressed && styles.pressed]}
             >
@@ -98,7 +122,7 @@ export default function Home() {
               <AppText variant="title" numberOfLines={1} style={styles.available}>
                 {formatNaira(balance.data.availableKobo)}
               </AppText>
-              <Icon name="forward" size={18} tone="muted" />
+              {!offline && <Icon name="forward" size={18} tone="muted" />}
             </Pressable>
             <LatestWithdrawal />
             <Card>

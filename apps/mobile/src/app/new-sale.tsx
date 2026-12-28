@@ -12,6 +12,7 @@ import { Button } from '@/components/Button';
 import { ErrorText } from '@/components/ErrorText';
 import { Keypad } from '@/components/Keypad';
 import { Screen } from '@/components/Screen';
+import { useOffline } from '@/connection';
 import { startSale } from '@/queries';
 import { color, font, space } from '@/theme';
 import { deleteDigit, typeAmount } from '@/typeAmount';
@@ -22,6 +23,7 @@ export default function NewSale() {
   const [note, setNote] = useState('');
   const [typingNote, setTypingNote] = useState(false);
   const [error, setError] = useState<string>();
+  const offline = useOffline();
   const lastTry = useRef({ sale: '', key: '' });
 
   function type(digits: string) {
@@ -64,7 +66,8 @@ export default function NewSale() {
               }}
             />
           )}
-          <Button title="Wait for payment" onPress={start} />
+          {offline && <ErrorText>No internet. Start the sale when you’re connected.</ErrorText>}
+          <Button title="Wait for payment" disabled={offline} onPress={start} />
         </View>
       }
     >

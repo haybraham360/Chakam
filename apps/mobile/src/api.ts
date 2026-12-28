@@ -1,6 +1,8 @@
 import { apiErrorSchema } from '@chakam/shared';
 import Constants from 'expo-constants';
 
+import { answered, noAnswer } from '@/connection';
+
 // In development the API runs on the same computer as Metro, so reuse its address.
 const devHost = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
 export const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? `http://${devHost}:4000`;
@@ -25,6 +27,7 @@ type Options = {
 
 /** One request. Throws ApiError if the server refused, or another error if it never answered. */
 export async function request(path: string, { method = 'GET', body, token, key }: Options = {}) {
+  const sentAt = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
@@ -41,13 +44,24 @@ export async function request(path: string, { method = 'GET', body, token, key }
     });
     const text = await response.text();
     const data: unknown = text ? JSON.parse(text) : undefined;
-    if (response.ok) return data;
+    if (response.ok) {
+      answered();
+      return data;
+    }
     const { error, message } = apiErrorSchema.parse(data);
     throw new ApiError(response.status, error, message);
+  } catch (error) {
+    // A refusal is still an answer. Anything else, such as a Wi-Fi sign-in page, is not from us.
+    if (error instanceof ApiError) answered();
+    else noAnswer(sentAt);
+    throw error;
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** Asks the server one small question, only to find out if it can be reached. */
+export const checkConnection = () => request('/health').catch(() => {});
 
 export function messageFor(error: unknown) {
   if (error instanceof ApiError) return error.message;
