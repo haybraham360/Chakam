@@ -7,13 +7,24 @@ import { Simulator } from './providers/simulator';
 
 const config = loadConfig(process.env);
 const pool = new Pool({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 3000 });
-const provider = new Simulator(pool);
-const app = buildApp({ pool, config, provider, logger: true });
+const provider = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET);
+const app = buildApp({
+  pool,
+  config,
+  provider,
+  onEventSaved: (eventId) => jobs.processEvent(eventId),
+  logger: true,
+});
 
 // Without this, losing the database would crash the server.
 pool.on('error', (error) => app.log.error(error, 'Idle database connection failed'));
 
-const jobs = await startJobs({ pool, provider, log: app.log });
+const jobs = await startJobs({
+  pool,
+  providers: { simulator: provider },
+  accounts: provider,
+  log: app.log,
+});
 
 async function stop() {
   await app.close();

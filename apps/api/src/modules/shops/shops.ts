@@ -7,6 +7,7 @@ import type { z } from 'zod';
 
 import { auditLog, memberships, shops, users, virtualAccounts } from '../../db/schema';
 import { withTransaction } from '../../db/transaction';
+import { causeOf } from '../../errors';
 import { createShopAccount } from '../../ledger/accounts';
 import type { AccountProvider } from '../../providers/types';
 import { checkIdentity } from './identity';
@@ -66,7 +67,7 @@ export async function createShop(
     // Outside the transaction, so a slow provider never holds database locks. If this fails, the
     // shop is safely saved as pending, and finishPendingShops tries again.
     await openAccount(pool, provider, { shopId, shopName, ownerName }, userId).catch((error) =>
-      log.warn({ err: error, shopId }, 'No account number yet. The job will try again'),
+      log.warn({ err: causeOf(error), shopId }, 'No account number yet. The job will try again'),
     );
   }
 
@@ -113,7 +114,10 @@ export async function finishPendingShops(
     try {
       await openAccount(pool, provider, { ...shop, ownerName: ownerName ?? '' }, null);
     } catch (error) {
-      log.warn({ err: error, shopId: shop.shopId }, 'Still no account number for this shop');
+      log.warn(
+        { err: causeOf(error), shopId: shop.shopId },
+        'Still no account number for this shop',
+      );
     }
   }
 }

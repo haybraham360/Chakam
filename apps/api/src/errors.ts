@@ -24,6 +24,14 @@ export function parse<Schema extends z.ZodType>(schema: Schema, body: unknown): 
   throw new ApiError(400, 'invalid_request', ours?.message ?? badRequest);
 }
 
+/**
+ * What is safe to log. Drizzle puts the query's values in its message, such as phone numbers and
+ * hashes, so log only the database's own error underneath.
+ */
+export function causeOf(error: unknown) {
+  return error instanceof DrizzleQueryError ? error.cause : error;
+}
+
 export function handleErrors(app: FastifyInstance) {
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     if (error instanceof ApiError) {
@@ -39,10 +47,7 @@ export function handleErrors(app: FastifyInstance) {
     if (error.statusCode && error.statusCode < 500) {
       return reply.code(error.statusCode).send({ error: 'invalid_request', message: badRequest });
     }
-    // Drizzle puts the query's values in its message, such as phone numbers and hashes. Log only
-    // the database's own error underneath.
-    const err = error instanceof DrizzleQueryError ? error.cause : error;
-    request.log.error({ err }, 'Request failed');
+    request.log.error({ err: causeOf(error) }, 'Request failed');
     return reply
       .code(500)
       .send({ error: 'server_error', message: 'Something went wrong. Try again.' });

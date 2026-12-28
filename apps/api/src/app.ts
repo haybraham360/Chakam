@@ -9,6 +9,7 @@ import { handleErrors } from './errors';
 import { printCode, type SendCode } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
 import { devRoutes } from './modules/dev/routes';
+import { webhookRoutes } from './modules/payments/webhooks';
 import { shopRoutes } from './modules/shops/routes';
 import { Simulator } from './providers/simulator';
 
@@ -16,6 +17,8 @@ type Options = {
   pool: Pool;
   config: Config;
   provider?: Simulator;
+  /** Without a job runner, saved events wait for the sweeper. */
+  onEventSaved?: (eventId: string) => Promise<unknown>;
   sendCode?: SendCode;
   logger?: FastifyServerOptions['logger'];
 };
@@ -23,7 +26,8 @@ type Options = {
 export function buildApp({
   pool,
   config,
-  provider = new Simulator(pool),
+  provider = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET),
+  onEventSaved = async () => {},
   sendCode = printCode,
   logger = false,
 }: Options) {
@@ -57,6 +61,11 @@ export function buildApp({
       devRoutes(scope, { simulator: provider });
     }
   });
+
+  // On its own, because it reads request bodies differently.
+  app.register(async (scope) =>
+    webhookRoutes(scope, { pool, providers: { simulator: provider }, onEventSaved }),
+  );
 
   return app;
 }

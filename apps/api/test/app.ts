@@ -19,11 +19,14 @@ export async function createTestApp(env?: Record<string, string>) {
   const { pool, drop } = await createTestDatabase();
   const codes: { phone: string; code: string }[] = [];
   const logs: string[] = [];
-  const simulator = new Simulator(pool);
+  const config = testConfig(env);
+  const simulator = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET);
+  let eventSaved: (eventId: string) => Promise<unknown> = async () => {};
   const app = buildApp({
     pool,
     provider: simulator,
-    config: testConfig(env),
+    config,
+    onEventSaved: (eventId) => eventSaved(eventId),
     sendCode: (phone, code) => void codes.push({ phone, code }),
     logger: { level: 'trace', stream: { write: (line: string) => void logs.push(line) } },
   });
@@ -62,7 +65,19 @@ export async function createTestApp(env?: Record<string, string>) {
     await app.close();
     await drop();
   };
-  return { app, pool, simulator, codes, logs, call, lastCode, signIn, close };
+  return {
+    app,
+    pool,
+    simulator,
+    providers: { simulator },
+    onEventSaved: (listener: typeof eventSaved) => void (eventSaved = listener),
+    codes,
+    logs,
+    call,
+    lastCode,
+    signIn,
+    close,
+  };
 }
 
 export type TestApp = Awaited<ReturnType<typeof createTestApp>>;

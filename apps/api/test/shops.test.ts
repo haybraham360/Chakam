@@ -170,7 +170,12 @@ describe('when the provider is down halfway', () => {
     api.simulator.available = false;
     await create();
     api.simulator.available = true;
-    const jobs = await startJobs({ pool: api.pool, provider: api.simulator, log: api.app.log });
+    const jobs = await startJobs({
+      pool: api.pool,
+      providers: api.providers,
+      accounts: api.simulator,
+      log: api.app.log,
+    });
     try {
       await jobs.runNow('finish-pending-shops');
       await expect

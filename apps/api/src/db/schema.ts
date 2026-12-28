@@ -1,6 +1,8 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -128,3 +130,57 @@ export const simulatorAccounts = pgTable('simulator_accounts', {
   shopId: uuid('shop_id').primaryKey(),
   accountNumber: text('account_number').notNull().unique(),
 });
+
+/** Every webhook, exactly as it arrived. */
+export const providerEvents = pgTable(
+  'provider_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    provider: text('provider').notNull(),
+    eventKey: text('event_key').notNull(),
+    rawBody: text('raw_body').notNull(),
+    status: text('status', { enum: ['received', 'done', 'ignored', 'needs_review'] })
+      .notNull()
+      .default('received'),
+    /** Why a person must look at it. */
+    note: text('note', { enum: ['unreadable', 'unknown_account', 'reference_reused'] }),
+    receivedAt: time('received_at').notNull().defaultNow(),
+    processedAt: time('processed_at'),
+  },
+  (table) => [
+    // The first guard against a double credit: the same event is stored once.
+    unique('provider_events_key').on(table.provider, table.eventKey),
+    index('provider_events_waiting')
+      .on(table.receivedAt)
+      .where(sql`${table.status} = 'received'`),
+  ],
+);
+
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
+    senderName: text('sender_name').notNull(),
+    senderBank: text('sender_bank').notNull(),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref').notNull(),
+    status: text('status', { enum: ['not_matched', 'part_paid', 'paid'] })
+      .notNull()
+      .default('not_matched'),
+    /** Step 08 adds sales and links them here. */
+    saleId: uuid('sale_id'),
+    /** When the customer paid, by the provider's clock. createdAt is when we recorded it. */
+    paidAt: time('paid_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    // The second guard: the same payment is stored once, even under a different event.
+    unique('payments_provider_ref').on(table.provider, table.providerRef),
+    index('payments_shop').on(table.shopId, table.createdAt, table.id),
+    check('payments_amount_positive', sql`${table.amountKobo} > 0`),
+  ],
+);
