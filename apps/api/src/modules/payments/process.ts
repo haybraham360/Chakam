@@ -11,9 +11,11 @@ import { paymentReceived } from '../../ledger/movements';
 import { postTransaction } from '../../ledger/postTransaction';
 import type { Announce } from './live';
 import type { ReceivedPayment, WebhookProviders } from '../../providers/types';
+import { chooseSale } from '../sales/rules';
+import { addPayment, lockOpenSales } from '../sales/sales';
 
 type Outcome = Pick<typeof providerEvents.$inferInsert, 'status' | 'note'>;
-type NewPayment = { id: string; shopId: string; amountKobo: number };
+type NewPayment = { id: string; shopId: string; amountKobo: number; saleId?: string };
 
 /**
  * Turns one saved event into money. Everything happens in one database transaction, so a crash at
@@ -53,8 +55,9 @@ export async function processEvent(
 
   // Out here, because the money is only certain once the transaction has committed. Told any
   // earlier, a phone could show money that was then rolled back.
-  const { id: paymentId, shopId, amountKobo } = payment;
+  const { id: paymentId, shopId, amountKobo, saleId } = payment;
   await announce(shopId, { type: 'payment.received', paymentId, amountKobo });
+  if (saleId) await announce(shopId, { type: 'sale.updated', saleId });
 }
 
 async function recordPayment(
@@ -70,6 +73,8 @@ async function recordPayment(
   // Never drop money silently. A person must find out whose it is.
   if (!account) return { status: 'needs_review', note: 'unknown_account' };
   const { shopId } = account;
+  // Before anything else, so another payment landing now waits for this one to finish.
+  const openSales = await lockOpenSales(db, shopId);
 
   const [saved] = await db
     .insert(payments)
@@ -86,12 +91,21 @@ async function recordPayment(
     return same ? { status: 'done' } : { status: 'needs_review', note: 'reference_reused' };
   }
 
+  const choice = chooseSale(payment.amountKobo, openSales, new Date());
+  const sale =
+    choice.kind === 'match' ? openSales.find(({ id }) => id === choice.saleId) : undefined;
+  if (sale) await addPayment(db, sale, { id: saved.id, amountKobo: payment.amountKobo }, null);
+
+  // The money is the shop's whether we know the sale or not, so the ledger never hears about sales.
   await postTransaction(tx, {
     ...paymentReceived(await getAccounts(tx, shopId), payment.amountKobo),
     // References are only unique for each provider.
     reference: `${provider}:${payment.providerRef}`,
   });
-  return { status: 'done', payment: { id: saved.id, shopId, amountKobo: payment.amountKobo } };
+  return {
+    status: 'done',
+    payment: { id: saved.id, shopId, amountKobo: payment.amountKobo, saleId: sale?.id },
+  };
 }
 
 /** The sweeper. Runs every minute and finishes anything that was saved but never processed. */

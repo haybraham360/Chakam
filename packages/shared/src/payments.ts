@@ -9,6 +9,8 @@ export const paymentSchema = z.object({
   reference: z.string(),
   /** When Chakam confirmed the money. Lists and daily totals both use this time. */
   landedAt: z.string(),
+  /** Empty until it is matched. The person who started the sale is who it was confirmed to. */
+  sale: z.object({ id: z.string(), number: z.int(), startedBy: z.string().nullable() }).nullable(),
 });
 export type Payment = z.infer<typeof paymentSchema>;
 
@@ -42,6 +44,7 @@ export const liveMessageSchema = z.discriminatedUnion('type', [
     paymentId: z.string(),
     amountKobo: z.int().positive(),
   }),
+  z.object({ type: z.literal('sale.updated'), saleId: z.string() }),
 ]);
 export type LiveMessage = z.infer<typeof liveMessageSchema>;
 

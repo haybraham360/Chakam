@@ -76,6 +76,9 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={status === 'unlocked'} redirectTo={start}>
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="new-sale" />
+            <Stack.Screen name="sale/[id]" />
+            <Stack.Screen name="match/[id]" />
             <Stack.Screen name="payment/[id]" />
             <Stack.Screen name="soon" />
             <Stack.Screen name="shop-details" />

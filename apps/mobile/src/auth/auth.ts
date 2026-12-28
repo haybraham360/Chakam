@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 
 import { ApiError, request } from '@/api';
 
+import { forgetSale } from '@/sale/openSale';
+
 import { askForBiometrics } from './biometrics';
 import { clearSession, loadSession, saveSession, type SavedSession } from './storage';
 
@@ -46,6 +48,7 @@ async function update(changes: Partial<SavedSession>, status = auth.status) {
 
 async function forget() {
   set({ status: 'signedOut', session: null });
+  void forgetSale();
   await clearSession();
 }
 
@@ -107,7 +110,7 @@ export async function renewAccessToken(refused: string | undefined) {
 
 export async function authedRequest(
   path: string,
-  options: { method: 'GET' | 'POST' | 'PUT'; body?: object },
+  options: { method: 'GET' | 'POST' | 'PUT'; body?: object; key?: string },
 ) {
   const token = getAccessToken();
   try {

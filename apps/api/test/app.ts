@@ -38,14 +38,17 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
     method: 'POST' | 'PUT' | 'GET',
     url: string,
     body?: object,
-    { token, ip = '10.0.0.1' }: { token?: string; ip?: string } = {},
+    { token, ip = '10.0.0.1', key }: { token?: string; ip?: string; key?: string } = {},
   ) {
     const response = await app.inject({
       method,
       url,
       payload: body,
       remoteAddress: ip,
-      headers: token ? { authorization: `Bearer ${token}` } : {},
+      headers: {
+        ...(token && { authorization: `Bearer ${token}` }),
+        ...(key && { 'idempotency-key': key }),
+      },
     });
     return { status: response.statusCode, body: response.body ? response.json() : undefined };
   }

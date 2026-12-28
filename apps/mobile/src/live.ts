@@ -1,5 +1,5 @@
 import { LIVE_PING_SECONDS, LIVE_SIGNED_OUT, liveMessageSchema } from '@chakam/shared';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { apiUrl } from '@/api';
@@ -11,6 +11,24 @@ const POLL = 15_000;
 const LONGEST_WAIT = 5_000;
 const REFRESH_GAP = 500;
 const SILENCE = 2 * LIVE_PING_SECONDS * 1000;
+
+let connected = false;
+const listeners = new Set<() => void>();
+
+function setConnected(next: boolean) {
+  connected = next;
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+const snapshot = () => connected;
+
+/** Whether payments will show up here the moment they land. */
+export const useConnected = () => useSyncExternalStore(subscribe, snapshot, snapshot);
 
 /** Keeps money on the screen up to date while someone is signed in and looking at the app. */
 export function useLive() {
@@ -49,6 +67,7 @@ function startLive() {
       socket = null;
       clearTimeout(silence);
       current.close();
+      setConnected(false);
       startPolling();
       // If this fails they are offline or signed out, and normal requests deal with both.
       if (code === LIVE_SIGNED_OUT) await renewAccessToken(token).catch(() => {});
@@ -69,9 +88,11 @@ function startLive() {
       if (socket !== current) return;
       heard();
       const message = liveMessageSchema.safeParse(JSON.parse(String(data)));
-      if (message.data?.type === 'payment.received') void refreshSoon();
-      if (message.data?.type === 'ready') {
+      const type = message.data?.type;
+      if (type === 'payment.received' || type === 'sale.updated') void refreshSoon();
+      if (type === 'ready') {
         failures = 0;
+        setConnected(true);
         stopPolling();
         // Catch up on anything that landed while we were away.
         void refreshMoney();
@@ -92,6 +113,7 @@ function startLive() {
     const old = socket;
     socket = null;
     old?.close();
+    setConnected(false);
     clearTimeout(retry);
     clearTimeout(silence);
     stopPolling();

@@ -63,7 +63,12 @@ export default function Home() {
           </View>
 
           <View style={styles.actions}>
-            <RoundAction onGlow icon="plus" label="New sale" onPress={() => router.push('/sell')} />
+            <RoundAction
+              onGlow
+              icon="plus"
+              label="New sale"
+              onPress={() => router.push('/new-sale')}
+            />
             <RoundAction onGlow icon="down" label="Withdraw" onPress={openWithdraw} />
             <RoundAction onGlow icon="share" label="My number" onPress={openNumber} />
             <RoundAction onGlow icon="chart" label="Report" onPress={openReport} />

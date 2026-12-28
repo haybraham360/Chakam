@@ -16,10 +16,10 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: 'GET' | 'POST' | 'PUT'; body?: object; token?: string };
+type Options = { method?: 'GET' | 'POST' | 'PUT'; body?: object; token?: string; key?: string };
 
 /** One request. Throws ApiError if the server refused, or another error if it never answered. */
-export async function request(path: string, { method = 'GET', body, token }: Options = {}) {
+export async function request(path: string, { method = 'GET', body, token, key }: Options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
@@ -28,6 +28,8 @@ export async function request(path: string, { method = 'GET', body, token }: Opt
       signal: controller.signal,
       headers: {
         ...(body && { 'content-type': 'application/json' }),
+        // Lets the server spot a repeat of something that must only happen once.
+        ...(key && { 'idempotency-key': key }),
         ...(token && { authorization: `Bearer ${token}` }),
       },
       body: body && JSON.stringify(body),

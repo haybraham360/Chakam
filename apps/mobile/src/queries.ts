@@ -1,14 +1,17 @@
 import {
   balanceSchema,
   currentShopSchema,
+  openSalesSchema,
   paymentPageSchema,
   paymentReplySchema,
+  saleReplySchema,
   type PaymentFilter,
+  type Sale,
   type Shop,
 } from '@chakam/shared';
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
-import { ApiError } from '@/api';
+import { ApiError, request } from '@/api';
 import { authedRequest } from '@/auth/auth';
 
 export const queryClient = new QueryClient({
@@ -73,3 +76,47 @@ export function usePayment(id: string) {
     },
   });
 }
+
+// ---- Sales
+
+const saleKey = (id: string) => [moneyKey, 'sale', id];
+
+export function useOpenSales() {
+  return useQuery({
+    queryKey: [moneyKey, 'sales'],
+    queryFn: async () => openSalesSchema.parse(await get('/sales')).sales,
+  });
+}
+
+export function useSale(id: string) {
+  return useQuery({
+    queryKey: saleKey(id),
+    queryFn: async () => saleReplySchema.parse(await get(`/sales/${encodeURIComponent(id)}`)).sale,
+  });
+}
+
+/** Sends a change, and shows the sale the server gives back. */
+async function changeSale(path: string, body: object, key?: string): Promise<Sale> {
+  try {
+    const { sale } = saleReplySchema.parse(
+      await authedRequest(path, { method: 'POST', body, key }),
+    );
+    queryClient.setQueryData(saleKey(sale.id), sale);
+    return sale;
+  } finally {
+    // Also when it was refused, because that means something changed that this phone has not seen.
+    void refreshMoney();
+  }
+}
+
+export const startSale = (body: { amountKobo: number; note: string }, key: string) =>
+  changeSale('/sales', body, key);
+export const cancelSale = (id: string) => changeSale(`/sales/${id}/cancel`, {});
+
+export const acceptPart = (id: string) => changeSale(`/sales/${id}/accept-part`, {});
+export const matchPayment = (paymentId: string, saleId: string) =>
+  changeSale(`/payments/${paymentId}/match`, { saleId });
+
+/** Development only: the simulator sends the transfer a customer would. */
+export const payAsCustomer = (accountNumber: string, amountKobo: number) =>
+  request('/dev/simulate-payment', { method: 'POST', body: { accountNumber, amountKobo } });

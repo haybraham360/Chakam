@@ -1,5 +1,6 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { useCallback, useRef } from 'react';
 
 import { messageFor } from '@/api';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
@@ -8,6 +9,7 @@ import { Screen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
 import { useLive } from '@/live';
 import { useShop } from '@/queries';
+import { forgetSale, rememberedSale } from '@/sale/openSale';
 import { color } from '@/theme';
 
 const everyone = [
@@ -39,8 +41,24 @@ export default function TabsLayout() {
   return <ShopTabs isOwner={shop.role === 'owner'} />;
 }
 
+/** Opens the sale that was on the screen when the app closed or locked. */
+function useOpenSale() {
+  const checked = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      // Coming back to the tabs later means they left that sale themselves.
+      if (checked.current) return void forgetSale();
+      checked.current = true;
+      void rememberedSale().then((id) => {
+        if (id) router.push({ pathname: '/sale/[id]', params: { id } });
+      });
+    }, []),
+  );
+}
+
 function ShopTabs({ isOwner }: { isOwner: boolean }) {
   useLive();
+  useOpenSale();
   return (
     <Tabs
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.ground } }}

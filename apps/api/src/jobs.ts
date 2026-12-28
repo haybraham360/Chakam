@@ -5,6 +5,7 @@ import { PgBoss } from 'pg-boss';
 import { causeOf } from './errors';
 import type { Announce } from './modules/payments/live';
 import { processEvent, processWaitingEvents } from './modules/payments/process';
+import { expireSales } from './modules/sales/sales';
 import { finishPendingShops } from './modules/shops/shops';
 import type { AccountProvider, WebhookProviders } from './providers/types';
 
@@ -27,6 +28,7 @@ export async function startJobs({ pool, providers, accounts, announce, log }: Op
   const sweepers = {
     'finish-pending-shops': () => finishPendingShops(pool, accounts, log),
     'process-waiting-events': () => processWaitingEvents(pool, providers, log, announce),
+    'expire-sales': () => expireSales(pool, announce),
   };
 
   const boss = new PgBoss({ db: { executeSql: (text, values) => pool.query(text, values) } });

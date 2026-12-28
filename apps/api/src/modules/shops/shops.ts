@@ -19,11 +19,13 @@ export async function currentShop(pool: Pool, userId: string): Promise<Shop | nu
       name: shops.name,
       role: memberships.role,
       status: shops.status,
+      userName: users.name,
       number: virtualAccounts.accountNumber,
       bank: virtualAccounts.bankName,
     })
     .from(memberships)
     .innerJoin(shops, eq(shops.id, memberships.shopId))
+    .innerJoin(users, eq(users.id, memberships.userId))
     .leftJoin(virtualAccounts, eq(virtualAccounts.shopId, shops.id))
     .where(and(eq(memberships.userId, userId), eq(memberships.status, 'active')))
     .limit(1);

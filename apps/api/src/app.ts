@@ -13,6 +13,7 @@ import { devRoutes } from './modules/dev/routes';
 import { LiveUpdates, liveRoutes } from './modules/payments/live';
 import { paymentRoutes } from './modules/payments/routes';
 import { webhookRoutes } from './modules/payments/webhooks';
+import { saleRoutes } from './modules/sales/routes';
 import { shopRoutes } from './modules/shops/routes';
 import { Simulator } from './providers/simulator';
 
@@ -65,6 +66,7 @@ export function buildApp({
     authRoutes(scope, { pool, config, sendCode });
     shopRoutes(scope, { pool, config, provider });
     paymentRoutes(scope, { pool, config });
+    saleRoutes(scope, { pool, config, live });
     liveRoutes(scope, { config, live });
     if (isDevelopment(config)) {
       devRoutes(scope, { simulator: provider });

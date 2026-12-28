@@ -5,7 +5,9 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -77,6 +79,8 @@ export const shops = pgTable('shops', {
   kycStatus: text('kyc_status', { enum: ['passed'] }).notNull(),
   /** Never the full number. */
   bvnLast4: text('bvn_last4').notNull(),
+  /** The next sale is one more than this. */
+  lastSaleNumber: integer('last_sale_number').notNull().default(0),
   eveningPayout: boolean('evening_payout').notNull().default(false),
   createdAt: createdAt(),
 });
@@ -112,6 +116,51 @@ export const virtualAccounts = pgTable('virtual_accounts', {
   createdAt: createdAt(),
 });
 
+export const sales = pgTable(
+  'sales',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id),
+    number: integer('number').notNull(),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
+    note: text('note'),
+    status: text('status', {
+      enum: ['waiting', 'part_paid', 'paid', 'accepted_short', 'cancelled', 'expired'],
+    })
+      .notNull()
+      .default('waiting'),
+    startedBy: uuid('started_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique('sales_shop_number').on(table.shopId, table.number),
+    index('sales_open')
+      .on(table.shopId, table.createdAt)
+      .where(sql`${table.status} in ('waiting', 'part_paid')`),
+    check('sales_amount_positive', sql`${table.amountKobo} > 0`),
+  ],
+);
+
+/** The first answer to each request that must only happen once. */
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    key: uuid('key').notNull(),
+    /** So the same key cannot be used for something else. */
+    requestHash: text('request_hash').notNull(),
+    response: jsonb('response'),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.key] })],
+);
+
 export const auditLog = pgTable(
   'audit_log',
   {
@@ -119,7 +168,18 @@ export const auditLog = pgTable(
     shopId: uuid('shop_id').references(() => shops.id),
     /** Empty when our own job did it. */
     userId: uuid('user_id').references(() => users.id),
-    action: text('action', { enum: ['shop_created', 'account_opened'] }).notNull(),
+    action: text('action', {
+      enum: [
+        'shop_created',
+        'account_opened',
+        'sale_cancelled',
+        'sale_part_accepted',
+        'payment_matched',
+      ],
+    }).notNull(),
+    /** What the action was about, when there is a sale. */
+    saleId: uuid('sale_id').references(() => sales.id),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }),
     createdAt: createdAt(),
   },
   (table) => [index('audit_log_shop').on(table.shopId, table.createdAt)],
@@ -171,8 +231,9 @@ export const payments = pgTable(
     status: text('status', { enum: ['not_matched', 'part_paid', 'paid'] })
       .notNull()
       .default('not_matched'),
-    /** Step 08 adds sales and links them here. */
-    saleId: uuid('sale_id'),
+    saleId: uuid('sale_id').references(() => sales.id),
+    /** Empty when Chakam matched it by itself. */
+    matchedBy: uuid('matched_by').references(() => users.id),
     /** When the customer paid, by the provider's clock. createdAt is when we recorded it. */
     paidAt: time('paid_at').notNull(),
     createdAt: createdAt(),
@@ -180,6 +241,7 @@ export const payments = pgTable(
   (table) => [
     // The second guard: the same payment is stored once, even under a different event.
     unique('payments_provider_ref').on(table.provider, table.providerRef),
+    index('payments_sale').on(table.saleId),
     index('payments_shop').on(table.shopId, table.createdAt, table.id),
     check('payments_amount_positive', sql`${table.amountKobo} > 0`),
   ],

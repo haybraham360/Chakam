@@ -1,10 +1,10 @@
 import type { Balance, Payment, PaymentFilter, PaymentPage } from '@chakam/shared';
 import { lagosDay } from '@chakam/shared';
 import { and, count, desc, eq, gte, sql, type SQL } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
-import { payments } from '../../db/schema';
+import { payments, sales, users } from '../../db/schema';
 
 const PAGE = 20;
 
@@ -16,10 +16,37 @@ const columns = {
   status: payments.status,
   reference: payments.providerRef,
   landedAt: payments.createdAt,
+  sale: { id: sales.id, number: sales.number, startedBy: users.name },
 };
 
-type Row = Omit<Payment, 'landedAt'> & { landedAt: Date };
-const toPayment = (row: Row): Payment => ({ ...row, landedAt: row.landedAt.toISOString() });
+type Row = Omit<Payment, 'landedAt' | 'sale'> & {
+  landedAt: Date;
+  /** Every part is null when there is no sale to join. */
+  sale: { id: string | null; number: number | null; startedBy: string | null };
+};
+
+function toPayment({ landedAt, sale, ...row }: Row): Payment {
+  const { id, number, startedBy } = sale;
+  return {
+    ...row,
+    landedAt: landedAt.toISOString(),
+    sale: id !== null && number !== null ? { id, number, startedBy } : null,
+  };
+}
+
+/** Payments with the sale each one belongs to, if any. Newest first. */
+const selectPayments = (db: NodePgDatabase, where: SQL | undefined) =>
+  db
+    .select(columns)
+    .from(payments)
+    .leftJoin(sales, eq(sales.id, payments.saleId))
+    .leftJoin(users, eq(users.id, sales.startedBy))
+    .where(where)
+    .orderBy(desc(payments.createdAt), desc(payments.id));
+
+export async function paymentsWhere(db: NodePgDatabase, where: SQL | undefined) {
+  return (await selectPayments(db, where)).map(toPayment);
+}
 
 const total = sql<number>`coalesce(sum(${payments.amountKobo}), 0)`.mapWith(Number);
 /** Midnight in Lagos at the start of a date there, as a moment in time. */
@@ -47,12 +74,7 @@ export async function listPayments(
       select created_at, id from payments where id = ${cursor} and shop_id = ${shopId})`;
 
   // One more than we need, to learn if there is another page.
-  const rows = await db
-    .select(columns)
-    .from(payments)
-    .where(and(wanted, older || undefined))
-    .orderBy(desc(payments.createdAt), desc(payments.id))
-    .limit(PAGE + 1);
+  const rows = await selectPayments(db, and(wanted, older || undefined)).limit(PAGE + 1);
   const page = rows.slice(0, PAGE).map(toPayment);
   const newest = page[0];
   const oldest = page.at(-1);
@@ -81,11 +103,11 @@ export async function findPayment(
   shopId: string,
   id: string,
 ): Promise<Payment | undefined> {
-  const [row] = await drizzle(pool)
-    .select(columns)
-    .from(payments)
-    .where(and(eq(payments.id, id), eq(payments.shopId, shopId)));
-  return row && toPayment(row);
+  const [payment] = await paymentsWhere(
+    drizzle(pool),
+    and(eq(payments.id, id), eq(payments.shopId, shopId)),
+  );
+  return payment;
 }
 
 export async function receivedToday(pool: Pool, shopId: string): Promise<Balance['today']> {

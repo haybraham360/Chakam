@@ -1,4 +1,4 @@
-import { formatDay, formatTime, lagosDay, type Payment } from '@chakam/shared';
+import { firstName, formatDay, formatTime, lagosDay, type Payment } from '@chakam/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -46,7 +46,7 @@ function Details({ payment }: { payment: Payment }) {
   const { data: shop } = useShop();
   const receipt = useRef<PosterView>(null);
   const [failed, setFailed] = useState(false);
-  const { landedAt } = payment;
+  const { landedAt, sale } = payment;
 
   async function share() {
     setFailed(false);
@@ -71,10 +71,22 @@ function Details({ payment }: { payment: Payment }) {
 
       <Screen
         footer={
-          <>
+          <View style={styles.footer}>
+            {payment.status === 'not_matched' && (
+              <Button
+                title="Choose its sale"
+                onPress={() => router.push({ pathname: '/match/[id]', params: { id: payment.id } })}
+              />
+            )}
+            {payment.status === 'part_paid' && sale && (
+              <Button
+                title={`See sale #${sale.number}`}
+                onPress={() => router.push({ pathname: '/sale/[id]', params: { id: sale.id } })}
+              />
+            )}
             {failed && <ErrorText>We couldn’t make the receipt. Try again.</ErrorText>}
             <Button title="Share receipt" icon="share" variant="grey" onPress={share} />
-          </>
+          </View>
         }
       >
         <BackButton onPress={back} />
@@ -97,8 +109,11 @@ function Details({ payment }: { payment: Payment }) {
             label="Time"
             value={`${formatDay(lagosDay(landedAt))}, ${formatTime(landedAt)}`}
           />
-          {/* Step 08 adds the sale number, and who it was confirmed to. */}
-          <DetailRow label="Sale" value={statuses[payment.status].word} />
+          <DetailRow
+            label="Sale"
+            value={sale ? `#${sale.number}` : statuses[payment.status].word}
+          />
+          {sale?.startedBy && <DetailRow label="Confirmed to" value={firstName(sale.startedBy)} />}
           <DetailRow label="Reference" value={payment.reference} />
         </Card>
       </Screen>
@@ -108,6 +123,7 @@ function Details({ payment }: { payment: Payment }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  footer: { gap: 10 },
   behind: { position: 'absolute', top: 0, left: 0, right: 0 },
   top: { alignItems: 'center', gap: 14, marginTop: space.sm, marginBottom: 28 },
   name: { textAlign: 'center' },
