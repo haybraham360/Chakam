@@ -1,3 +1,4 @@
+import type { LiveMessage } from '@chakam/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { FastifyBaseLogger } from 'fastify';
@@ -10,12 +11,14 @@ import { getAccounts } from '../../ledger/accounts';
 import { paymentReceived } from '../../ledger/movements';
 import { postTransaction } from '../../ledger/postTransaction';
 import type { Announce } from './live';
-import type { ReceivedPayment, WebhookProviders } from '../../providers/types';
+import type { ProviderEvent, ReceivedPayment, WebhookProviders } from '../../providers/types';
 import { chooseSale } from '../sales/rules';
 import { addPayment, lockOpenSales } from '../sales/sales';
+import { settleWithdrawal } from '../withdrawals/withdrawals';
 
 type Outcome = Pick<typeof providerEvents.$inferInsert, 'status' | 'note'>;
-type NewPayment = { id: string; shopId: string; amountKobo: number; saleId?: string };
+/** What to tell which shop, once it is saved. */
+type News = { shopId: string; messages: LiveMessage[] };
 
 /**
  * Turns one saved event into money. Everything happens in one database transaction, so a crash at
@@ -27,7 +30,7 @@ export async function processEvent(
   eventId: string,
   announce: Announce,
 ) {
-  const payment = await withTransaction(pool, async (tx) => {
+  const news = await withTransaction(pool, async (tx) => {
     const db = drizzle(tx);
     // Take the event. If another worker has it, or it is finished, there is nothing to do.
     const [event] = await db
@@ -41,23 +44,43 @@ export async function processEvent(
     if (!provider) throw new Error(`No provider called ${event.provider}`);
     const message = provider.readWebhook(Buffer.from(event.rawBody, 'utf8'));
 
-    const { payment, ...outcome }: Outcome & { payment?: NewPayment } =
-      message.kind === 'payment_received'
-        ? await recordPayment(tx, db, event.provider, message.payment)
-        : { status: 'ignored' };
+    const { news, ...outcome } = await record(tx, db, event.provider, message);
     await db
       .update(providerEvents)
       .set({ ...outcome, processedAt: new Date() })
       .where(eq(providerEvents.id, eventId));
-    return payment;
+    return news;
   });
-  if (!payment) return;
+  if (!news) return;
 
   // Out here, because the money is only certain once the transaction has committed. Told any
   // earlier, a phone could show money that was then rolled back.
-  const { id: paymentId, shopId, amountKobo, saleId } = payment;
-  await announce(shopId, { type: 'payment.received', paymentId, amountKobo });
-  if (saleId) await announce(shopId, { type: 'sale.updated', saleId });
+  for (const message of news.messages) await announce(news.shopId, message);
+}
+
+async function record(
+  tx: Tx,
+  db: NodePgDatabase,
+  provider: string,
+  message: ProviderEvent,
+): Promise<Outcome & { news?: News }> {
+  if (message.kind === 'payment_received') return recordPayment(tx, db, provider, message.payment);
+  if (message.kind === 'other') return { status: 'ignored' };
+
+  const settled = await settleWithdrawal(tx, message.reference, message.result);
+  if (settled.kind === 'changed') {
+    const { id: withdrawalId, shopId } = settled;
+    return {
+      status: 'done',
+      news: { shopId, messages: [{ type: 'withdrawal.updated', withdrawalId }] },
+    };
+  }
+  // The second of a webhook and a status check. It has nothing left to do.
+  if (settled.kind === 'unchanged') return { status: 'done' };
+  return {
+    status: 'needs_review',
+    note: settled.kind === 'unknown' ? 'unknown_withdrawal' : 'conflicting_result',
+  };
 }
 
 async function recordPayment(
@@ -65,7 +88,7 @@ async function recordPayment(
   db: NodePgDatabase,
   provider: string,
   { accountNumber, ...payment }: ReceivedPayment,
-): Promise<Outcome & { payment?: NewPayment }> {
+): Promise<Outcome & { news?: News }> {
   const [account] = await db
     .select({ shopId: virtualAccounts.shopId })
     .from(virtualAccounts)
@@ -104,7 +127,13 @@ async function recordPayment(
   });
   return {
     status: 'done',
-    payment: { id: saved.id, shopId, amountKobo: payment.amountKobo, saleId: sale?.id },
+    news: {
+      shopId,
+      messages: [
+        { type: 'payment.received', paymentId: saved.id, amountKobo: payment.amountKobo },
+        ...(sale ? [{ type: 'sale.updated' as const, saleId: sale.id }] : []),
+      ],
+    },
   };
 }
 

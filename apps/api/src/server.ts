@@ -16,6 +16,7 @@ const app = buildApp({
   config,
   provider,
   onEventSaved: (eventId) => jobs.processEvent(eventId),
+  onWithdrawalSaved: (id) => jobs.sendWithdrawal(id),
   logger: true,
 });
 
@@ -26,6 +27,7 @@ const jobs = await startJobs({
   pool,
   providers: { simulator: provider },
   accounts: provider,
+  payouts: provider,
   announce: live.announce,
   log: app.log,
 });

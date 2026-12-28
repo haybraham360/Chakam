@@ -15,6 +15,7 @@ import { paymentRoutes } from './modules/payments/routes';
 import { webhookRoutes } from './modules/payments/webhooks';
 import { saleRoutes } from './modules/sales/routes';
 import { shopRoutes } from './modules/shops/routes';
+import { withdrawalRoutes } from './modules/withdrawals/routes';
 import { Simulator } from './providers/simulator';
 
 type Options = {
@@ -24,6 +25,8 @@ type Options = {
   live?: LiveUpdates;
   /** Without a job runner, saved events wait for the sweeper. */
   onEventSaved?: (eventId: string) => Promise<unknown>;
+  /** The same for new withdrawals. */
+  onWithdrawalSaved?: (id: string) => Promise<unknown>;
   sendCode?: SendCode;
   logger?: FastifyServerOptions['logger'];
 };
@@ -34,11 +37,16 @@ export function buildApp({
   provider = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET),
   live = new LiveUpdates(pool),
   onEventSaved = async () => {},
+  onWithdrawalSaved = async () => {},
   sendCode = printCode,
   logger = false,
 }: Options) {
   const app = Fastify({ logger });
   handleErrors(app);
+  // Its webhooks take the real route, signature check and all.
+  provider.deliver = ({ body, headers }) =>
+    app.inject({ method: 'POST', url: '/webhooks/simulator', payload: body, headers });
+  app.addHook('onClose', async () => provider.stop());
 
   // Only browsers on this computer. Phones do not use CORS.
   app.register(cors, {
@@ -67,6 +75,7 @@ export function buildApp({
     shopRoutes(scope, { pool, config, provider });
     paymentRoutes(scope, { pool, config });
     saleRoutes(scope, { pool, config, live });
+    withdrawalRoutes(scope, { pool, config, provider, onWithdrawalSaved });
     liveRoutes(scope, { config, live });
     if (isDevelopment(config)) {
       devRoutes(scope, { simulator: provider });

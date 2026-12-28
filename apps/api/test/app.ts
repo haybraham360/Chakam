@@ -23,6 +23,7 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
   const config = testConfig(env);
   const simulator = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET);
   let eventSaved: (eventId: string) => Promise<unknown> = async () => {};
+  let withdrawalSaved: (id: string) => Promise<unknown> = async () => {};
   const live = new LiveUpdates(pool, liveOptions);
   const app = buildApp({
     pool,
@@ -30,6 +31,7 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
     provider: simulator,
     config,
     onEventSaved: (eventId) => eventSaved(eventId),
+    onWithdrawalSaved: (id) => withdrawalSaved(id),
     sendCode: (phone, code) => void codes.push({ phone, code }),
     logger: { level: 'trace', stream: { write: (line: string) => void logs.push(line) } },
   });
@@ -78,6 +80,7 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
     live,
     providers: { simulator },
     onEventSaved: (listener: typeof eventSaved) => void (eventSaved = listener),
+    onWithdrawalSaved: (listener: typeof withdrawalSaved) => void (withdrawalSaved = listener),
     codes,
     logs,
     call,

@@ -6,7 +6,7 @@ import { ComingSoon } from '@/components/ComingSoon';
 import { Screen } from '@/components/Screen';
 import { space } from '@/theme';
 
-/** Withdraw (step 09) and Today's report (step 10) open this until they are built. */
+/** Today's report opens this until step 10 builds it. */
 export default function Soon() {
   const { title } = useLocalSearchParams<{ title: string }>();
   return (

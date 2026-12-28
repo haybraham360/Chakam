@@ -16,6 +16,7 @@ const paths = {
   copy: 'M9 9h11v11H9zM5 15V4h11',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   list: 'M5 7h14M5 12h14M5 17h9',
+  bank: 'M4 10l8-6 8 6zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16',
   shop: 'M4 10l1.5-6h13L20 10M5 10v10h14V10M10 20v-6h4v6',
   face: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 10v1M15 10v1M9 15c2 1.6 4 1.6 6 0',
   delete: 'M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5',

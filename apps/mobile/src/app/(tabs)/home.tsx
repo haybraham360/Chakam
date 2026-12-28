@@ -1,4 +1,4 @@
-import { formatNaira, formatTime, speakNaira } from '@chakam/shared';
+import { formatNaira, formatTime, speakNaira, type Withdrawal } from '@chakam/shared';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -14,12 +14,12 @@ import { RoundAction } from '@/components/RoundAction';
 import { Screen } from '@/components/Screen';
 import { ErrorState } from '@/components/States';
 import { TestMoney } from '@/components/TestMoney';
-import { useBalance, usePayments, useShop } from '@/queries';
+import { useBalance, usePayments, useShop, useWithdrawals } from '@/queries';
 import { color, font, radius, space } from '@/theme';
 
 const LATEST = 3;
 const openNumber = () => router.push('/account-number');
-const openWithdraw = () => router.push({ pathname: '/soon', params: { title: 'Withdraw' } });
+const openWithdraw = () => router.push('/withdraw');
 const openReport = () => router.push({ pathname: '/soon', params: { title: 'Today’s report' } });
 
 /** Screen 06 */
@@ -100,6 +100,7 @@ export default function Home() {
               </AppText>
               <Icon name="forward" size={18} tone="muted" />
             </Pressable>
+            <LatestWithdrawal />
             <Card>
               {latest.length === 0 && (
                 <AppText style={styles.note}>
@@ -129,6 +130,43 @@ export default function Home() {
         <LoadingState message="Checking your payments" />
       )}
     </Screen>
+  );
+}
+
+const outcome: Record<Withdrawal['status'], (bank: string) => string> = {
+  created: (bank) => `On the way to ${bank}`,
+  processing: (bank) => `On the way to ${bank}`,
+  success: (bank) => `Arrived in ${bank}`,
+  failed: () => 'Back in your balance',
+  reversed: () => 'Back in your balance',
+};
+const DAY = 24 * 60 * 60_000;
+
+/** The way back to a withdrawal after closing it. Gone a day after it ends. */
+function LatestWithdrawal() {
+  const { data, dataUpdatedAt } = useWithdrawals();
+  const latest = data?.[0];
+  if (!latest) return null;
+  const { id, amountKobo, status, bank } = latest;
+  const ended = latest.returnedAt ?? latest.arrivedAt;
+  if (ended && dataUpdatedAt - Date.parse(ended) > DAY) return null;
+  const words = outcome[status](bank);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Withdrawal, ${speakNaira(amountKobo)}. ${words}`}
+      onPress={() => router.push({ pathname: '/withdraw/[id]', params: { id } })}
+      style={({ pressed }) => [styles.withdraw, pressed && styles.pressed]}
+    >
+      <Icon name="bank" tone={status === 'failed' || status === 'reversed' ? 'warn' : 'text'} />
+      <View style={styles.flex}>
+        <AppText variant="label">{formatNaira(amountKobo)} withdrawal</AppText>
+        <AppText variant="small" tone="muted">
+          {words}
+        </AppText>
+      </View>
+      <Icon name="forward" size={18} tone="muted" />
+    </Pressable>
   );
 }
 

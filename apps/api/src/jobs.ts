@@ -7,28 +7,40 @@ import type { Announce } from './modules/payments/live';
 import { processEvent, processWaitingEvents } from './modules/payments/process';
 import { expireSales } from './modules/sales/sales';
 import { finishPendingShops } from './modules/shops/shops';
-import type { AccountProvider, WebhookProviders } from './providers/types';
+import { checkWithdrawals, sendWithdrawal } from './modules/withdrawals/payouts';
+import type { AccountProvider, PayoutProvider, WebhookProviders } from './providers/types';
 
 type Options = {
   pool: Pool;
   providers: WebhookProviders;
   accounts: AccountProvider;
+  payouts: PayoutProvider;
   announce: Announce;
   log: FastifyBaseLogger;
 };
 
 const EVERY_MINUTE = '* * * * *';
 const PROCESS_EVENT = 'process-event';
+const SEND_WITHDRAWAL = 'send-withdrawal';
 
 /**
  * Background work. pg-boss keeps its queue in our PostgreSQL, so jobs survive a restart, and with
  * several servers each job still runs on only one of them.
  */
-export async function startJobs({ pool, providers, accounts, announce, log }: Options) {
+export async function startJobs({
+  pool,
+  providers,
+  accounts,
+  payouts: provider,
+  announce,
+  log,
+}: Options) {
+  const payouts = { pool, provider, announce, log };
   const sweepers = {
     'finish-pending-shops': () => finishPendingShops(pool, accounts, log),
     'process-waiting-events': () => processWaitingEvents(pool, providers, log, announce),
     'expire-sales': () => expireSales(pool, announce),
+    'check-withdrawals': () => checkWithdrawals(payouts),
   };
 
   const boss = new PgBoss({ db: { executeSql: (text, values) => pool.query(text, values) } });
@@ -55,7 +67,17 @@ export async function startJobs({ pool, providers, accounts, announce, log }: Op
     },
   );
 
+  await boss.createQueue(SEND_WITHDRAWAL);
+  await boss.work<{ id: string }>(
+    SEND_WITHDRAWAL,
+    { pollingIntervalSeconds: 0.5 },
+    async (jobs) => {
+      for (const { data } of jobs) await sendWithdrawal(payouts, data.id);
+    },
+  );
+
   return {
+    sendWithdrawal: (id: string) => boss.send(SEND_WITHDRAWAL, { id }),
     processEvent: (eventId: string) => boss.send(PROCESS_EVENT, { eventId }),
     runNow: (name: keyof typeof sweepers) => boss.send(name),
     stop: () => boss.stop({ graceful: true, timeout: 5000 }),

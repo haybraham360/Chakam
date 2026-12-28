@@ -14,6 +14,7 @@ import { Keypad } from '@/components/Keypad';
 import { Screen } from '@/components/Screen';
 import { startSale } from '@/queries';
 import { color, font, space } from '@/theme';
+import { deleteDigit, typeAmount } from '@/typeAmount';
 
 /** Screen 11 */
 export default function NewSale() {
@@ -23,9 +24,8 @@ export default function NewSale() {
   const [error, setError] = useState<string>();
   const lastTry = useRef({ sale: '', key: '' });
 
-  // Typing 5 after ₦500 gives ₦5,005.
   function type(digits: string) {
-    const next = Number(`${kobo / 100}${digits}`) * 100;
+    const next = typeAmount(kobo, digits);
     setError(next > LARGEST_SALE ? `The largest sale is ${formatNaira(LARGEST_SALE)}.` : undefined);
     if (next <= LARGEST_SALE) setKobo(next);
   }
@@ -60,7 +60,7 @@ export default function NewSale() {
               onDigits={type}
               onDelete={() => {
                 setError(undefined);
-                setKobo(Math.floor(kobo / 1000) * 100);
+                setKobo(deleteDigit(kobo));
               }}
             />
           )}

@@ -215,6 +215,7 @@ describe('the job runner', () => {
       pool: api.pool,
       providers: api.providers,
       accounts: api.simulator,
+      payouts: api.simulator,
       announce: api.live.announce,
       log: api.app.log,
     });

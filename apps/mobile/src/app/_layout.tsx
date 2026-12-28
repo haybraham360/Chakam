@@ -80,6 +80,10 @@ export default function RootLayout() {
             <Stack.Screen name="sale/[id]" />
             <Stack.Screen name="match/[id]" />
             <Stack.Screen name="payment/[id]" />
+            <Stack.Screen name="withdraw/index" />
+            <Stack.Screen name="withdraw/approve" />
+            <Stack.Screen name="withdraw/[id]" />
+            <Stack.Screen name="bank-account" />
             <Stack.Screen name="soon" />
             <Stack.Screen name="shop-details" />
             <Stack.Screen name="account-number" />

@@ -89,7 +89,7 @@ function startLive() {
       heard();
       const message = liveMessageSchema.safeParse(JSON.parse(String(data)));
       const type = message.data?.type;
-      if (type === 'payment.received' || type === 'sale.updated') void refreshSoon();
+      if (type && type !== 'ready' && type !== 'ping') void refreshSoon();
       if (type === 'ready') {
         failures = 0;
         setConnected(true);

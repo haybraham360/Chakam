@@ -87,7 +87,7 @@ describe('POST /sales', () => {
     const key = randomUUID();
     await startOk(500_000, { key });
     expect(await start(700_000, { key })).toMatchObject({
-      status: 422,
+      status: 409,
       body: { error: 'key_reused' },
     });
   });

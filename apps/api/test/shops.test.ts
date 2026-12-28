@@ -174,6 +174,7 @@ describe('when the provider is down halfway', () => {
       pool: api.pool,
       providers: api.providers,
       accounts: api.simulator,
+      payouts: api.simulator,
       announce: api.live.announce,
       log: api.app.log,
     });

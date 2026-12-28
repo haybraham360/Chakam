@@ -20,8 +20,8 @@ export async function createShopAccount(tx: Tx, shopId: string): Promise<void> {
 }
 
 /** What we owe the shop right now, in kobo. */
-export async function getShopBalance(pool: Pool, shopId: string): Promise<number> {
-  const { rows } = await pool.query<{ balance_kobo: string }>(
+export async function getShopBalance(db: Pool | Tx, shopId: string): Promise<number> {
+  const { rows } = await db.query<{ balance_kobo: string }>(
     `select balance_kobo from ledger_accounts where code = 'shop_available' and shop_id = $1`,
     [shopId],
   );

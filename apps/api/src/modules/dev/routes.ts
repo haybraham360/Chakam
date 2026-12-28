@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { parse } from '../../errors';
-import type { Simulator } from '../../providers/simulator';
+import { payoutModes, type Simulator } from '../../providers/simulator';
 
 const paymentBody = z.object({
   accountNumber: z.string().regex(/^\d{10}$/),
@@ -17,10 +17,24 @@ const paymentBody = z.object({
   badSignature: z.boolean().default(false),
 });
 
+const simulatorBody = z.object({
+  available: z.boolean().optional(),
+  payouts: z.enum(payoutModes).optional(),
+});
+
 /** For breaking things on purpose. Never loaded in production or on the public demo. */
 export function devRoutes(app: FastifyInstance, { simulator }: { simulator: Simulator }) {
   app.post('/dev/simulator', async (request, reply) => {
-    simulator.available = parse(z.object({ available: z.boolean() }), request.body).available;
+    const { available, payouts } = parse(simulatorBody, request.body);
+    simulator.available = available ?? simulator.available;
+    simulator.payouts = payouts ?? simulator.payouts;
+    return reply.code(204).send();
+  });
+
+  app.post('/dev/reject-payout', async (request, reply) => {
+    await simulator.rejectPayout(
+      parse(z.object({ reference: z.string() }), request.body).reference,
+    );
     return reply.code(204).send();
   });
 

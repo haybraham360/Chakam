@@ -44,7 +44,7 @@ export async function once<Result extends object>(
 
   const [first] = await db.select().from(idempotencyKeys).where(thisKey);
   if (first?.requestHash !== requestHash) {
-    throw new ApiError(422, 'key_reused', 'Something went wrong. Go back and try again.');
+    throw new ApiError(409, 'key_reused', 'Something went wrong. Go back and try again.');
   }
   return first.response as Result;
 }

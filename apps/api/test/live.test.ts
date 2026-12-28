@@ -66,6 +66,18 @@ describe('GET /live', () => {
     expect(owner.messages).toHaveLength(1);
   });
 
+  it('tells only owners about a withdrawal', async () => {
+    const owner = await listen(shopA.token);
+    const staff = await listen(await tools.addStaff(shopA.id));
+    await api.live.announce(shopA.id, { type: 'withdrawal.updated', withdrawalId: 'w1' });
+    await api.live.announce(shopA.id, { type: 'sale.updated', saleId: 's1' });
+    const sale = { type: 'sale.updated', saleId: 's1' };
+    await expect.poll(() => staff.messages).toEqual([sale]);
+    await expect
+      .poll(() => owner.messages)
+      .toEqual([{ type: 'withdrawal.updated', withdrawalId: 'w1' }, sale]);
+  });
+
   it('says it once when the webhook comes twice', async () => {
     const owner = await listen(shopA.token);
     await tools.pay(shopA.number, { duplicate: true });

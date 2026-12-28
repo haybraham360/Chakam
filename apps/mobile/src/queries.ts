@@ -1,13 +1,19 @@
 import {
   balanceSchema,
+  bankAccountReplySchema,
   currentShopSchema,
   openSalesSchema,
   paymentPageSchema,
   paymentReplySchema,
   saleReplySchema,
+  withdrawalReplySchema,
+  withdrawalSetupSchema,
+  withdrawalsSchema,
   type PaymentFilter,
   type Sale,
   type Shop,
+  type Withdrawal,
+  type WithdrawalSetup,
 } from '@chakam/shared';
 import { QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
@@ -120,3 +126,66 @@ export const matchPayment = (paymentId: string, saleId: string) =>
 /** Development only: the simulator sends the transfer a customer would. */
 export const payAsCustomer = (accountNumber: string, amountKobo: number) =>
   request('/dev/simulate-payment', { method: 'POST', body: { accountNumber, amountKobo } });
+
+export type PayoutMode = 'success' | 'failed' | 'reversed' | 'no_answer' | 'webhook_first';
+/** Development only: how the pretend bank will behave from now on. */
+export const setPayoutMode = (payouts: PayoutMode) =>
+  request('/dev/simulator', { method: 'POST', body: { payouts } });
+export const rejectPayout = (reference: string) =>
+  request('/dev/reject-payout', { method: 'POST', body: { reference } });
+
+// ---- Withdrawals
+
+const withdrawalKey = (id: string) => [moneyKey, 'withdrawal', id];
+
+export function useWithdrawalSetup() {
+  return useQuery({
+    queryKey: [moneyKey, 'withdrawal-setup'],
+    queryFn: async () => withdrawalSetupSchema.parse(await get('/withdrawals/setup')),
+    // While a new bank account waits, keep looking, so Continue comes on by itself.
+    refetchInterval: ({ state }) => (state.data?.bankAccount?.ready === false ? 5000 : false),
+  });
+}
+
+export function useWithdrawals() {
+  return useQuery({
+    queryKey: [moneyKey, 'withdrawals'],
+    queryFn: async () => withdrawalsSchema.parse(await get('/withdrawals')).withdrawals,
+  });
+}
+
+export function useWithdrawal(id: string) {
+  return useQuery({
+    queryKey: withdrawalKey(id),
+    queryFn: async () => {
+      const reply = await get(`/withdrawals/${encodeURIComponent(id)}`);
+      return withdrawalReplySchema.parse(reply).withdrawal;
+    },
+  });
+}
+
+export async function saveBankAccount(body: {
+  bankCode: string;
+  accountNumber: string;
+  pin: string;
+}) {
+  const reply = await authedRequest('/bank-account', { method: 'PUT', body });
+  // Shown before going back, so nobody sees the old account and thinks it was not saved.
+  const { bankAccount } = bankAccountReplySchema.parse(reply);
+  queryClient.setQueryData<WithdrawalSetup>(
+    [moneyKey, 'withdrawal-setup'],
+    (setup) => setup && { ...setup, bankAccount },
+  );
+  void refreshMoney();
+}
+
+export async function createWithdrawal(
+  body: { amountKobo: number; bankAccountId: string; pin: string },
+  key: string,
+): Promise<Withdrawal> {
+  const reply = await authedRequest('/withdrawals', { method: 'POST', body, key });
+  const { withdrawal } = withdrawalReplySchema.parse(reply);
+  queryClient.setQueryData(withdrawalKey(withdrawal.id), withdrawal);
+  void refreshMoney();
+  return withdrawal;
+}

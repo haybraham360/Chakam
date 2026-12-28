@@ -175,6 +175,8 @@ export const auditLog = pgTable(
         'sale_cancelled',
         'sale_part_accepted',
         'payment_matched',
+        'bank_account_changed',
+        'withdrawal_requested',
       ],
     }).notNull(),
     /** What the action was about, when there is a sale. */
@@ -184,6 +186,78 @@ export const auditLog = pgTable(
   },
   (table) => [index('audit_log_shop').on(table.shopId, table.createdAt)],
 );
+
+/** Where the owner's money goes. A change adds a row, and the newest one is used. */
+export const bankAccounts = pgTable(
+  'bank_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id),
+    bankName: text('bank_name').notNull(),
+    /** Never the full number. */
+    last4: text('last4').notNull(),
+    /** The provider's name for this account. */
+    recipientRef: text('recipient_ref').notNull(),
+    /** No money goes to it before this. */
+    readyAt: time('ready_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('bank_accounts_shop').on(table.shopId, table.createdAt)],
+);
+
+export const withdrawals = pgTable(
+  'withdrawals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id),
+    bankAccountId: uuid('bank_account_id')
+      .notNull()
+      .references(() => bankAccounts.id),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
+    /** Kept with it, because our fee may change later and this one must be given back exactly. */
+    feeKobo: bigint('fee_kobo', { mode: 'number' }).notNull(),
+    reference: text('reference').notNull().unique(),
+    status: text('status', { enum: ['created', 'processing', 'success', 'failed', 'reversed'] })
+      .notNull()
+      .default('created'),
+    createdAt: createdAt(),
+    sentAt: time('sent_at'),
+    arrivedAt: time('arrived_at'),
+    returnedAt: time('returned_at'),
+    /** Why the money came back. */
+    reason: text('reason'),
+    /** When to ask the provider again. Empty once it has ended. */
+    nextCheckAt: time('next_check_at'),
+    /** Why a person must look at it. */
+    reviewNote: text('review_note', { enum: ['no_answer', 'conflicting_result'] }),
+  },
+  (table) => [
+    index('withdrawals_shop').on(table.shopId, table.createdAt),
+    index('withdrawals_unfinished')
+      .on(table.nextCheckAt)
+      .where(sql`${table.status} in ('created', 'processing')`),
+    check('withdrawals_amounts', sql`${table.amountKobo} > 0 and ${table.feeKobo} >= 0`),
+  ],
+);
+
+/** The simulator's own record of what it was asked to pay out, like simulator_accounts below. */
+export const simulatorPayouts = pgTable('simulator_payouts', {
+  reference: text('reference').primaryKey(),
+  recipientRef: text('recipient_ref').notNull(),
+  amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
+  result: text('result', { enum: ['success', 'failed'] }).notNull(),
+  /** Pending until this time. */
+  dueAt: time('due_at').notNull(),
+  /** Sent back at this time, if ever. */
+  reversesAt: time('reverses_at'),
+});
 
 /** Belongs to the simulator, not to us. It stands in for the provider's own database. */
 export const simulatorAccounts = pgTable('simulator_accounts', {
@@ -203,7 +277,15 @@ export const providerEvents = pgTable(
       .notNull()
       .default('received'),
     /** Why a person must look at it. */
-    note: text('note', { enum: ['unreadable', 'unknown_account', 'reference_reused'] }),
+    note: text('note', {
+      enum: [
+        'unreadable',
+        'unknown_account',
+        'reference_reused',
+        'unknown_withdrawal',
+        'conflicting_result',
+      ],
+    }),
     receivedAt: time('received_at').notNull().defaultNow(),
     processedAt: time('processed_at'),
   },

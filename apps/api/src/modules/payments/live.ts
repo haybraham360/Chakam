@@ -20,6 +20,7 @@ export type LiveOptions = { helloMs?: number };
 export type Announce = (shopId: string, message: LiveMessage) => Promise<void>;
 
 type Phone = { shopId: string; chainId: string };
+type Listener = Phone & { role: 'owner' | 'staff' };
 
 function send(socket: WebSocket, message: LiveMessage) {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
@@ -50,9 +51,13 @@ export class LiveUpdates {
   }
 
   /** The shop this sign-in may listen to. Also finds nothing if they signed out or were removed. */
-  async findShops(chainIds: string[]): Promise<Phone[]> {
+  async findShops(chainIds: string[]): Promise<Listener[]> {
     return drizzle(this.pool)
-      .selectDistinct({ chainId: sessions.chainId, shopId: memberships.shopId })
+      .selectDistinct({
+        chainId: sessions.chainId,
+        shopId: memberships.shopId,
+        role: memberships.role,
+      })
       .from(sessions)
       .innerJoin(memberships, eq(memberships.userId, sessions.userId))
       .where(
@@ -72,10 +77,13 @@ export class LiveUpdates {
     const listening = [...this.phones].filter(([, phone]) => phone.shopId === shopId);
     if (listening.length === 0) return;
     const found = await this.findShops(listening.map(([, { chainId }]) => chainId));
-    const allowed = new Set(found.filter((f) => f.shopId === shopId).map((f) => f.chainId));
+    const roles = new Map(found.filter((f) => f.shopId === shopId).map((f) => [f.chainId, f.role]));
+    // Staff do not see the balance, so they do not hear that money is leaving it either.
+    const ownersOnly = message.type === 'withdrawal.updated';
     for (const [socket, { chainId }] of listening) {
-      if (allowed.has(chainId)) send(socket, message);
-      else socket.close(LIVE_SIGNED_OUT);
+      const role = roles.get(chainId);
+      if (!role) socket.close(LIVE_SIGNED_OUT);
+      else if (role === 'owner' || !ownersOnly) send(socket, message);
     }
   };
 }

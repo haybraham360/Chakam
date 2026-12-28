@@ -7,9 +7,14 @@ export type ReceivedPayment = {
   paidAt: Date;
 };
 
+type PayoutFinal = { status: 'success' | 'failed' | 'reversed'; reason?: string };
+/** Pending means they have it, but do not know how it will end. */
+export type PayoutAnswer = PayoutFinal | { status: 'pending'; reason?: undefined };
+
 /** What a webhook says, in our words. `key` is the same each time the provider repeats it. */
 export type ProviderEvent =
   | { key: string; kind: 'payment_received'; payment: ReceivedPayment }
+  | { key: string; kind: 'payout'; reference: string; result: PayoutFinal }
   | { key: string; kind: 'other' };
 
 /**
@@ -23,12 +28,17 @@ export interface PaymentProvider {
     bankName: string;
     providerRef: string;
   }>;
-  sendPayout(input: { reference: string; amountKobo: number; recipientRef: string }): Promise<{
-    status: 'pending' | 'success' | 'failed';
+  /** Tells the provider about a bank account. They give back their own name for it. */
+  createRecipient(input: { bankCode: string; accountNumber: string; name: string }): Promise<{
+    recipientRef: string;
   }>;
-  checkPayout(reference: string): Promise<{
-    status: 'pending' | 'success' | 'failed' | 'reversed' | 'not_found';
-  }>;
+  /** Asking twice with the same reference must pay once. It throws when there was no answer. */
+  sendPayout(input: {
+    reference: string;
+    amountKobo: number;
+    recipientRef: string;
+  }): Promise<PayoutAnswer>;
+  checkPayout(reference: string): Promise<PayoutAnswer | { status: 'not_found' }>;
   /** Is it really from them? Always asked before readWebhook. */
   verifyWebhook(rawBody: Buffer, headers: Record<string, string | undefined>): boolean;
   /** Throws if it makes no sense. */
@@ -36,8 +46,12 @@ export interface PaymentProvider {
   listReceived(date: string): Promise<{ providerRef: string; amountKobo: number }[]>;
 }
 
-/** The parts built so far. Steps 09 and 11 add the rest. */
+/** The parts built so far. Step 11 adds the rest. */
 export type AccountProvider = Pick<PaymentProvider, 'createAccount'>;
+export type PayoutProvider = Pick<
+  PaymentProvider,
+  'createRecipient' | 'sendPayout' | 'checkPayout'
+>;
 export type WebhookProvider = Pick<PaymentProvider, 'verifyWebhook' | 'readWebhook'>;
 
 /** Every provider that may send us webhooks, by the name in its address. */

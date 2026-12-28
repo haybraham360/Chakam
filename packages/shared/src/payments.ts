@@ -45,6 +45,8 @@ export const liveMessageSchema = z.discriminatedUnion('type', [
     amountKobo: z.int().positive(),
   }),
   z.object({ type: z.literal('sale.updated'), saleId: z.string() }),
+  /** Only owners get this one. */
+  z.object({ type: z.literal('withdrawal.updated'), withdrawalId: z.string() }),
 ]);
 export type LiveMessage = z.infer<typeof liveMessageSchema>;
 
