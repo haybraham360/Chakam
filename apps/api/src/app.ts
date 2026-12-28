@@ -5,12 +5,14 @@ import type { Health } from '@chakam/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
 
+import { adminPage } from './adminPage';
 import { hasDemoTools, isDevelopment, type Config } from './config';
 import { ApiError, handleErrors } from './errors';
 import { safeError } from './logging';
 import { adminRoutes } from './modules/admin/routes';
 import type { SendCode } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
+import { callerAddress } from './modules/auth/sessions';
 import { demoRoutes } from './modules/demo/routes';
 import { devRoutes } from './modules/dev/routes';
 import { LiveUpdates, liveRoutes } from './modules/payments/live';
@@ -57,8 +59,9 @@ export function buildApp({
       ? { ...(logger === true ? {} : logger), serializers: { err: safeError } }
       : false,
     // Online, the host's own proxy stands in front of us and says who is really calling. Only it is
-    // believed. Otherwise anyone could invent an address and escape the limits.
-    trustProxy: isLive ? config.TRUSTED_PROXIES : false,
+    // believed. Otherwise anyone could invent an address and escape the limits. Railway's proxies
+    // have no fixed addresses, but nothing from outside can reach us without passing one.
+    trustProxy: isLive && (config.ON_RAILWAY || 'loopback,linklocal,uniquelocal'),
   });
   handleErrors(app);
   if (isLive) requireHttps(app);
@@ -84,7 +87,10 @@ export function buildApp({
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
   });
   // Off by default. Routes that need a limit set their own.
-  app.register(rateLimit, { global: false });
+  app.register(rateLimit, {
+    global: false,
+    keyGenerator: (request) => callerAddress(config, request),
+  });
   // Phones only send one short message each.
   app.register(websocket, { options: { maxPayload: 4096 } });
 
@@ -128,6 +134,8 @@ export function buildApp({
       });
     }
   });
+
+  if (config.ADMIN_PAGE) adminPage(app, config.ADMIN_PAGE);
 
   // On its own, because it reads request bodies differently.
   app.register(async (scope) =>

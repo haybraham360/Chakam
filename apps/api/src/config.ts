@@ -19,8 +19,15 @@ const schema = z
       message: 'Live Paystack keys are not allowed. Chakam runs on test money only.',
     }),
     PAYSTACK_WEBHOOK_SECRET: optional,
-    /** Where the host's proxy calls from. Private addresses, which nobody outside can have. */
-    TRUSTED_PROXIES: optional.transform((value) => value ?? 'loopback,linklocal,uniquelocal'),
+    /** Railway's proxy writes who is calling, whatever the caller claims. See callerAddress. */
+    ON_RAILWAY: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value === 'true'),
+    /** Where to send errors. Empty means nowhere. */
+    SENTRY_DSN: optional,
+    /** The built admin page, when the API serves it. */
+    ADMIN_PAGE: optional,
     WITHDRAWAL_FEE_KOBO: z.coerce.number().int().nonnegative().default(2500),
     // The public demo. Only the two numbers in packages/shared/src/demo.ts can sign in.
     DEMO_MODE: z

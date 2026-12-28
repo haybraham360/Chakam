@@ -68,6 +68,33 @@ describe('HTTPS', () => {
       await live.close();
     }
   });
+
+  it('counts callers by the address Railway writes, not by one they made up', async () => {
+    const env = { NODE_ENV: 'production', DEMO_MODE: 'true', ON_RAILWAY: 'true' };
+    const live = await createTestApp(env);
+    try {
+      const ask = async (i: number, real: string) =>
+        (
+          await live.app.inject({
+            method: 'POST',
+            url: '/auth/code',
+            payload: { phone: `0803555${1000 + i}` },
+            // Their proxies call from many addresses.
+            remoteAddress: `100.64.0.${i}`,
+            headers: {
+              'x-forwarded-proto': 'https',
+              'x-forwarded-for': `1.2.3.${i}`,
+              'x-real-ip': real,
+            },
+          })
+        ).statusCode;
+      for (let i = 0; i < 30; i += 1) expect(await ask(i, '9.9.9.9')).toBe(202);
+      expect(await ask(30, '9.9.9.9')).toBe(429);
+      expect(await ask(31, '8.8.4.4')).toBe(202);
+    } finally {
+      await live.close();
+    }
+  });
 });
 
 describe('limits', () => {

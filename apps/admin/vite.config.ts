@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  // So the page also works under /office/, where the API serves it online.
+  base: './',
   server: {
     port: 5173,
     strictPort: true,

@@ -1,0 +1,14 @@
+# Everything, except what the Dockerfile copies. Above all, never .env.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!apps
+!packages
+**/node_modules
+**/.env*
+**/dist
+**/.expo
+apps/mobile/*
+!apps/mobile/package.json
+apps/api/test

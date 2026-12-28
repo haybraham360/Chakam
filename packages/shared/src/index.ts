@@ -4,6 +4,7 @@ export * from './demo';
 export * from './health';
 export * from './money';
 export * from './payments';
+export * from './privacy';
 export * from './reports';
 export * from './sales';
 export * from './shop';

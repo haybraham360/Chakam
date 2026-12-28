@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       db:
-        image: postgres:16-alpine
+        image: postgres:18-alpine # the version Railway runs; docker-compose.yml has 16
         env:
           POSTGRES_USER: chakam
           POSTGRES_PASSWORD: chakam

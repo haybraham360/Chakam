@@ -1,15 +1,15 @@
 import { Pool } from 'pg';
 
-import { loadConfig } from './config';
 import { grantAccess, saveApiUser } from './db/access';
 import { runMigrations } from './db/migrate';
 
 // Only this command signs in as the owner. The API never reads this setting.
 const ownerUrl = process.env.MIGRATE_DATABASE_URL;
-if (!ownerUrl) {
-  throw new Error('Set MIGRATE_DATABASE_URL to the owner of the database.');
+const apiUrl = process.env.DATABASE_URL;
+if (!ownerUrl || !apiUrl) {
+  throw new Error('Set MIGRATE_DATABASE_URL to the owner of the database, and DATABASE_URL.');
 }
-const { username, password } = new URL(loadConfig(process.env).DATABASE_URL);
+const { username, password } = new URL(apiUrl);
 const name = decodeURIComponent(username);
 
 const pool = new Pool({ connectionString: ownerUrl });

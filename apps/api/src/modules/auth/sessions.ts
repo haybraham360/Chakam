@@ -110,6 +110,12 @@ export async function readToken(config: Config, token: string): Promise<string |
 const bearer = (request: FastifyRequest) =>
   /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
 
+/** Railway puts it in X-Real-IP, and replaces anything the caller wrote there. */
+export function callerAddress(config: Config, request: FastifyRequest) {
+  const real = config.ON_RAILWAY && request.headers['x-real-ip'];
+  return typeof real === 'string' ? real : request.ip;
+}
+
 /**
  * A limit for each signed-in phone. By address would be unfair, because mobile networks put many
  * people behind one, and by token would be useless, because a new one is free every few minutes.
@@ -121,7 +127,7 @@ export const perPhone = (config: Config, max: number, timeWindow: string) => ({
       timeWindow,
       keyGenerator: async (request: FastifyRequest) => {
         const token = bearer(request);
-        return (token && (await readToken(config, token))) ?? request.ip;
+        return (token && (await readToken(config, token))) ?? callerAddress(config, request);
       },
     },
   },

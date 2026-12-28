@@ -16,9 +16,11 @@ import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { useHiddenInAppSwitcher } from '@/privacy';
 import { queryClient } from '@/queries';
 import { keepSaved, loadSaved, wipeSaved } from '@/saved';
+import { startReports } from '@/reports';
 import { color } from '@/theme';
 import { useNetwork } from '@/useNetwork';
 
+startReports();
 SplashScreen.preventAutoHideAsync();
 
 /** The screen each person belongs on. When their status changes, the router moves them there. */

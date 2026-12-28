@@ -1,7 +1,6 @@
-import { causeOf } from './errors';
+import { hideNumbers } from '@chakam/shared';
 
-/** Account and phone numbers. Money in kobo is shorter, and ids have letters in them. */
-const hideNumbers = (text: string) => text.replace(/\+?\d{10,}/g, '[number]');
+import { causeOf } from './errors';
 
 /**
  * What the logs keep of an error. PostgreSQL adds a `detail` that repeats the row, such as
