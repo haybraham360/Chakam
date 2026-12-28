@@ -1,0 +1,56 @@
+appId: host.exp.exponent
+name: Withdraw, rejected, money back
+onFlowComplete:
+  # The pretend bank is shared with your own phones, so put it back.
+  - runScript: scripts/bank-accepts.js
+---
+- runFlow: steps/sign-up.yaml
+- runFlow: steps/create-shop.yaml
+- runScript:
+    file: scripts/customer-pays.js
+    env:
+      NAIRA: '5000'
+- extendedWaitUntil:
+    visible: 'Ready to withdraw: 5,000 naira'
+    timeout: 30000
+
+- tapOn: Withdraw
+- extendedWaitUntil:
+    visible: 'Demo bank: arrives in 10 seconds'
+    timeout: 30000
+- tapOn: 'Demo bank: arrives in 10 seconds'
+- extendedWaitUntil:
+    visible: 'Demo bank: rejects it'
+    timeout: 30000
+
+- tapOn: Add your bank account
+- tapOn: Continue
+- assertVisible: Withdrawals will go to .*
+- runFlow: steps/enter-pin.yaml
+- tapOn: Save bank account
+# Money cannot go to a new bank account for the first minute.
+- extendedWaitUntil:
+    visible: Ready Today, .*
+    timeout: 30000
+- extendedWaitUntil:
+    visible: Continue
+    timeout: 90000
+
+- tapOn: '2'
+- tapOn: '00'
+- tapOn: '0'
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Approve withdrawal
+    timeout: 30000
+- runFlow: steps/enter-pin.yaml
+- tapOn: Withdraw ₦2,000
+
+- extendedWaitUntil:
+    visible: Your bank didn’t accept it
+    timeout: 60000
+- assertVisible: Your ₦2,025 is back in your balance, including the fee.
+- tapOn: Back
+- extendedWaitUntil:
+    visible: 'Ready to withdraw: 5,000 naira'
+    timeout: 30000

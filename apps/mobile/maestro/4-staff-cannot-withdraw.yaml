@@ -1,0 +1,34 @@
+appId: host.exp.exponent
+name: Staff cannot reach Withdraw
+---
+- runScript: scripts/new-phone.js
+- runScript: scripts/invite-staff.js
+# The shop has money, so there is something to hide.
+- runScript:
+    file: scripts/customer-pays.js
+    env:
+      NAIRA: '5000'
+- runFlow: steps/sign-up.yaml
+- extendedWaitUntil:
+    visible: New sale
+    timeout: 30000
+- extendedWaitUntil:
+    visible: Customers pay to .*
+    timeout: 30000
+
+# The owner's tabs and buttons are not there.
+- assertVisible: Sell
+- assertVisible: Payments
+- assertNotVisible: Home
+- assertNotVisible: Shop
+- assertNotVisible: Withdraw
+- assertNotVisible: Ready to withdraw.*
+
+# Opening the screen by its address, without a button, gets them nothing. The server refuses.
+- openLink: exp://127.0.0.1:8081/--/withdraw
+- extendedWaitUntil:
+    visible: Only the shop owner can do this.
+    timeout: 30000
+- assertNotVisible: .*ready to withdraw
+- assertNotVisible: Add your bank account
+- assertNotVisible: Continue

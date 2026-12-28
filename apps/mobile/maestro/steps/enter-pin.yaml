@@ -1,0 +1,7 @@
+appId: host.exp.exponent
+---
+- tapOn: '2'
+- tapOn: '5'
+- tapOn: '8'
+- tapOn: '0'
+- assertVisible: PIN, 4 of 4 digits entered

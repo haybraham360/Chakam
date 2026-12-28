@@ -1,0 +1,28 @@
+appId: host.exp.exponent
+name: New sale, payment lands, Paid
+---
+- runFlow: steps/sign-up.yaml
+- runFlow: steps/create-shop.yaml
+
+- tapOn: New sale
+- tapOn: '5'
+- tapOn: '00'
+- tapOn: '0'
+- assertVisible: 5,000 naira
+- tapOn: Wait for payment
+- extendedWaitUntil:
+    visible: No money yet
+    timeout: 30000
+- assertNotVisible: Paid
+
+# The customer sends it from their own bank. Nobody touches the shop's phone.
+- runScript:
+    file: scripts/customer-pays.js
+    env:
+      NAIRA: '5000'
+- extendedWaitUntil:
+    visible: Paid
+    timeout: 30000
+- assertVisible: 5,000 naira
+- assertVisible: You can hand over the goods.
+- assertNotVisible: No money yet

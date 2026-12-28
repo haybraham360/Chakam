@@ -13,4 +13,13 @@ module.exports = defineConfig([
       },
     },
   },
+  {
+    // Maestro gives its scripts these. NAIRA comes from the test that runs the script.
+    files: ['apps/mobile/maestro/scripts/*.js'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        ['http', 'json', 'output', 'maestro', 'NAIRA'].map((name) => [name, 'readonly']),
+      ),
+    },
+  },
 ]);

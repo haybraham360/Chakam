@@ -30,3 +30,12 @@ npm run typecheck
 npm run lint
 npm test
 ```
+
+Four tests use the app the way a person would, in Expo Go on a virtual Android phone. They need
+[Maestro](https://docs.maestro.dev), Android Studio, a virtual phone called `chakam_test` with Expo Go on
+it, and the API and Expo running. The tests are in [apps/mobile/maestro/](apps/mobile/maestro/).
+
+```sh
+npm run test:app
+npm run test:app -- 2-get-paid.yaml  # just one
+```

@@ -1,0 +1,23 @@
+appId: host.exp.exponent
+---
+# A test may have chosen the number already, to invite it first.
+- runScript: ../scripts/new-phone.js
+- runFlow: open-app.yaml
+- tapOn: Set up my shop
+- tapOn: Phone number
+- inputText: ${output.phone}
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Code from the text
+    timeout: 30000
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Create a PIN
+    timeout: 30000
+- runFlow: enter-pin.yaml
+- tapOn: Continue
+- extendedWaitUntil:
+    visible: Enter it again
+    timeout: 30000
+- runFlow: enter-pin.yaml
+- tapOn: Continue

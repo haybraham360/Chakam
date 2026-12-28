@@ -1,0 +1,7 @@
+appId: host.exp.exponent
+name: Sign up, create shop, see account number
+---
+- runFlow: steps/sign-up.yaml
+- runFlow: steps/create-shop.yaml
+- assertVisible: Customers pay to (\d ){9}\d, .*
+- assertVisible: No payments yet.*

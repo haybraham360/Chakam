@@ -1,0 +1,28 @@
+appId: host.exp.exponent
+---
+- stopApp
+# Opening it while the old window is still closing would close both.
+- waitForAnimationToEnd
+- openLink: exp://127.0.0.1:8081
+- extendedWaitUntil:
+    visible: Set up my shop|Create a PIN|Enter your PIN|This is the developer menu.*
+    timeout: 90000
+# Expo Go shows this over the app, but only the first time on a phone.
+- runFlow:
+    when:
+      visible: This is the developer menu.*
+    commands:
+      - tapOn: Continue
+      - tapOn: Close
+- extendedWaitUntil:
+    visible: Set up my shop|Create a PIN|Enter your PIN
+    timeout: 30000
+# Someone from an earlier test may still be signed in.
+- runFlow:
+    when:
+      visible: Enter your PIN
+    commands:
+      - tapOn: Sign out
+- extendedWaitUntil:
+    visible: Set up my shop
+    timeout: 30000

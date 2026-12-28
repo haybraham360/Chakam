@@ -21,6 +21,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "npm run test --workspaces --if-present",
+    "test:app": "bash apps/mobile/maestro/run.sh",
     "break": "npm run break -w @chakam/api --",
     "suspicious": "npm run suspicious -w @chakam/api --",
     "admin:add": "npm run admin:add -w @chakam/api --"
