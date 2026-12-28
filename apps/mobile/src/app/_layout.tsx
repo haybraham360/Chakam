@@ -7,12 +7,23 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
+import { restoreSession, useAuth } from '@/auth/auth';
+import { useAppLock } from '@/auth/useAppLock';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { color } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+/** The screen each person belongs on. When their status changes, the router moves them there. */
+const startScreens = {
+  loading: 'index',
+  signedOut: 'index',
+  needsPin: 'create-pin',
+  locked: 'unlock',
+  unlocked: 'home',
+};
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -23,10 +34,21 @@ export default function RootLayout() {
     Unbounded_700Bold,
   });
   // If a font fails, carry on with the phone's own font. Never leave people on the splash.
-  const ready = loaded || error !== null;
+  const fontsReady = loaded || error !== null;
+
+  const { status } = useAuth();
+  const start = startScreens[status];
+  useEffect(() => {
+    restoreSession();
+  }, []);
+  useAppLock();
+
+  const ready = fontsReady && status !== 'loading';
 
   const [played, setPlayed] = useState(false);
   const finish = useCallback(() => setPlayed(true), []);
+  // Only new people watch the whole animation. Everyone else goes straight in.
+  if (ready && status !== 'signedOut' && !played) setPlayed(true);
 
   return (
     <>
@@ -35,6 +57,19 @@ export default function RootLayout() {
         <Stack
           screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
         >
+          <Stack.Protected guard={status === 'signedOut'} redirectTo={start}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="phone" />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'needsPin'} redirectTo={start}>
+            <Stack.Screen name="create-pin" />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'locked'} redirectTo={start}>
+            <Stack.Screen name="unlock" />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'unlocked'} redirectTo={start}>
+            <Stack.Screen name="home" />
+          </Stack.Protected>
           <Stack.Protected guard={__DEV__}>
             <Stack.Screen name="kit" />
           </Stack.Protected>

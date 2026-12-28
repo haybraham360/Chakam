@@ -1,3 +1,4 @@
+import { phoneSchema } from '@chakam/shared';
 import { z } from 'zod';
 
 // An empty value in .env means "not set".
@@ -6,19 +7,31 @@ const optional = z
   .optional()
   .transform((value) => value || undefined);
 
-const schema = z.object({
-  PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().min(1),
-  JWT_SECRET: z.string().min(32),
-  PIN_PEPPER: z.string().min(32),
-  PAYMENT_PROVIDER: z.enum(['simulator', 'paystack']).default('simulator'),
-  SIMULATOR_WEBHOOK_SECRET: z.string().min(32),
-  PAYSTACK_SECRET_KEY: optional.refine((key) => !key?.startsWith('sk_live_'), {
-    message: 'Live Paystack keys are not allowed. Chakam runs on test money only.',
-  }),
-  PAYSTACK_WEBHOOK_SECRET: optional,
-  WITHDRAWAL_FEE_KOBO: z.coerce.number().int().nonnegative().default(2500),
-});
+const schema = z
+  .object({
+    NODE_ENV: optional,
+    PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z.string().min(1),
+    JWT_SECRET: z.string().min(32),
+    PIN_PEPPER: z.string().min(32),
+    PAYMENT_PROVIDER: z.enum(['simulator', 'paystack']).default('simulator'),
+    SIMULATOR_WEBHOOK_SECRET: z.string().min(32),
+    PAYSTACK_SECRET_KEY: optional.refine((key) => !key?.startsWith('sk_live_'), {
+      message: 'Live Paystack keys are not allowed. Chakam runs on test money only.',
+    }),
+    PAYSTACK_WEBHOOK_SECRET: optional,
+    WITHDRAWAL_FEE_KOBO: z.coerce.number().int().nonnegative().default(2500),
+    // The public demo. Only these numbers can sign in, with the code 000000.
+    DEMO_MODE: z
+      .enum(['true', 'false', ''])
+      .optional()
+      .transform((value) => value === 'true'),
+    DEMO_PHONES: optional.transform((value) => value?.split(',') ?? []).pipe(z.array(phoneSchema)),
+  })
+  .refine((config) => config.NODE_ENV !== 'production' || config.DEMO_MODE, {
+    path: ['DEMO_MODE'],
+    message: 'must be true in production, because we cannot text codes to people',
+  });
 
 export type Config = z.infer<typeof schema>;
 

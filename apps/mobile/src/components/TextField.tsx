@@ -4,7 +4,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { color, font, radius, space } from '@/theme';
 
 import { AppText } from './AppText';
-import { Icon } from './Icon';
+import { ErrorText } from './ErrorText';
 
 type Props = Omit<TextInputProps, 'style' | 'onFocus' | 'onBlur'> & {
   label: string;
@@ -32,14 +32,7 @@ export function TextField({ label, error, editable = true, ...props }: Props) {
           style={styles.input}
         />
       </View>
-      {error && (
-        <View style={styles.error} accessibilityLiveRegion="polite">
-          <Icon name="alert" size={18} tone="warn" weight={2.8} />
-          <AppText variant="small" tone="warn" style={styles.errorText}>
-            {error}
-          </AppText>
-        </View>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
     </View>
   );
 }
@@ -61,6 +54,4 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   disabled: { opacity: 0.5 },
-  error: { flexDirection: 'row', gap: 6, paddingHorizontal: space.sm },
-  errorText: { flex: 1 },
 });

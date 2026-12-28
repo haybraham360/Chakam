@@ -5,7 +5,7 @@ import { loadConfig } from './config';
 
 const config = loadConfig(process.env);
 const pool = new Pool({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 3000 });
-const app = buildApp({ pool, logger: true });
+const app = buildApp({ pool, config, logger: true });
 
 // Without this, losing the database would crash the server.
 pool.on('error', (error) => app.log.error(error, 'Idle database connection failed'));

@@ -24,4 +24,22 @@ describe('loadConfig', () => {
   it('refuses a missing secret', () => {
     expect(() => loadConfig({ ...valid, JWT_SECRET: undefined })).toThrow('JWT_SECRET');
   });
+
+  it('reads the demo numbers', () => {
+    const config = loadConfig({
+      ...valid,
+      DEMO_MODE: 'true',
+      DEMO_PHONES: '0803 000 0001, 08030000002',
+    });
+    expect(config.DEMO_PHONES).toEqual(['+2348030000001', '+2348030000002']);
+  });
+
+  it('is not in demo mode unless told so', () => {
+    expect(loadConfig(valid).DEMO_MODE).toBe(false);
+    expect(loadConfig({ ...valid, DEMO_MODE: 'false' }).DEMO_MODE).toBe(false);
+  });
+
+  it('refuses production without demo mode, because there is no way to text a code', () => {
+    expect(() => loadConfig({ ...valid, NODE_ENV: 'production' })).toThrow('DEMO_MODE');
+  });
 });

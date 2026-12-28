@@ -1,0 +1,65 @@
+import { randomInt } from 'node:crypto';
+
+import { buildApp } from '../src/app';
+import { loadConfig } from '../src/config';
+import { createTestDatabase } from './database';
+
+export const testConfig = (env: Record<string, string> = {}) =>
+  loadConfig({
+    DATABASE_URL: 'postgres://unused',
+    JWT_SECRET: 'test-jwt-secret'.padEnd(32, '.'),
+    PIN_PEPPER: 'test-pin-pepper'.padEnd(32, '.'),
+    SIMULATOR_WEBHOOK_SECRET: 'test-webhook-secret'.padEnd(32, '.'),
+    ...env,
+  });
+
+/** The real app on its own database. Texts are kept in `codes`, and logs in `logs`. */
+export async function createTestApp(env?: Record<string, string>) {
+  const { pool, drop } = await createTestDatabase();
+  const codes: { phone: string; code: string }[] = [];
+  const logs: string[] = [];
+  const app = buildApp({
+    pool,
+    config: testConfig(env),
+    sendCode: (phone, code) => void codes.push({ phone, code }),
+    logger: { level: 'trace', stream: { write: (line: string) => void logs.push(line) } },
+  });
+
+  async function call(
+    method: 'POST' | 'PUT' | 'GET',
+    url: string,
+    body?: object,
+    { token, ip = '10.0.0.1' }: { token?: string; ip?: string } = {},
+  ) {
+    const response = await app.inject({
+      method,
+      url,
+      payload: body,
+      remoteAddress: ip,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+    return { status: response.statusCode, body: response.body ? response.json() : undefined };
+  }
+
+  const lastCode = () => codes.at(-1)?.code ?? '';
+
+  /** Goes through both steps and returns the reply of the second. */
+  async function signIn(phone = `0803${randomInt(1_000_000, 9_999_999)}`) {
+    await call('POST', '/auth/code', { phone });
+    const { status, body } = await call('POST', '/auth/verify', { phone, code: lastCode() });
+    if (status !== 200) throw new Error(`Sign in failed: ${status} ${JSON.stringify(body)}`);
+    return body as {
+      accessToken: string;
+      refreshToken: string;
+      user: { phone: string; hasPin: boolean };
+    };
+  }
+
+  const close = async () => {
+    await app.close();
+    await drop();
+  };
+  return { app, pool, codes, logs, call, lastCode, signIn, close };
+}
+
+export type TestApp = Awaited<ReturnType<typeof createTestApp>>;

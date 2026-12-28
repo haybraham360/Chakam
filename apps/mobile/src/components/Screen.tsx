@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { color, space } from '@/theme';
@@ -18,7 +18,9 @@ export function Screen({ children, background = 'ground', footer }: Props) {
   const bottom = Math.max(insets.bottom, space.lg) + space.sm;
 
   return (
-    <View
+    <KeyboardAvoidingView
+      // Lifts the bottom button above the keyboard.
+      behavior="padding"
       style={[
         styles.fill,
         { backgroundColor: background === 'glow' ? color.ground : color[background] },
@@ -38,7 +40,7 @@ export function Screen({ children, background = 'ground', footer }: Props) {
         {children}
       </ScrollView>
       {footer && <View style={[styles.footer, { paddingBottom: bottom }]}>{footer}</View>}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
