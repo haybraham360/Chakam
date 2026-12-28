@@ -8,7 +8,9 @@
     "migrate": "tsx --env-file=../../.env src/migrate.ts",
     "simulate": "tsx src/simulatePayments.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "break": "tsx src/breakBooks.ts",
+    "admin:add": "tsx --env-file=../../.env src/saveAdmin.ts"
   },
   "dependencies": {
     "@chakam/shared": "*",

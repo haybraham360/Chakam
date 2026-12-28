@@ -1,4 +1,11 @@
-import { firstName, formatDay, formatTime, lagosDay, type Payment } from '@chakam/shared';
+import {
+  firstName,
+  formatDay,
+  formatPaid,
+  formatTime,
+  lagosDay,
+  type Payment,
+} from '@chakam/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -46,7 +53,7 @@ function Details({ payment }: { payment: Payment }) {
   const { data: shop } = useShop();
   const receipt = useRef<PosterView>(null);
   const [failed, setFailed] = useState(false);
-  const { landedAt, sale } = payment;
+  const { landedAt, paidAt, sale } = payment;
 
   async function share() {
     setFailed(false);
@@ -109,6 +116,9 @@ function Details({ payment }: { payment: Payment }) {
             label="Time"
             value={`${formatDay(lagosDay(landedAt))}, ${formatTime(landedAt)}`}
           />
+          {lagosDay(paidAt) !== lagosDay(landedAt) && (
+            <DetailRow label="Customer paid" value={formatPaid(payment)} />
+          )}
           <DetailRow
             label="Sale"
             value={sale ? `#${sale.number}` : statuses[payment.status].word}

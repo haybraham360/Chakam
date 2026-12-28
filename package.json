@@ -15,11 +15,14 @@
     "db:migrate": "npm run migrate -w @chakam/api",
     "api": "npm run dev -w @chakam/api",
     "mobile": "npm run start -w @chakam/mobile",
+    "admin": "npm run dev -w @chakam/admin",
     "simulate": "npm run simulate -w @chakam/api --",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "break": "npm run break -w @chakam/api --",
+    "admin:add": "npm run admin:add -w @chakam/api --"
   },
   "devDependencies": {
     "@types/node": "^22",

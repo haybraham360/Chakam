@@ -157,6 +157,7 @@ describe('the evening payout', () => {
       providers: api.providers,
       accounts: api.simulator,
       payouts: api.simulator,
+      books: api.books,
       announce: api.live.announce,
       log: api.app.log,
     });

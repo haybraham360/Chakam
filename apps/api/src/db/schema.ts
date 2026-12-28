@@ -1,8 +1,10 @@
+import { reconcileResults, type LedgerChecks } from '@chakam/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -52,6 +54,25 @@ export const sessions = pgTable(
   },
   (table) => [index('sessions_chain').on(table.chainId), index('sessions_user').on(table.userId)],
 );
+
+/** Us, not shops. Kept apart from users, so signing in to the app can never make an admin. */
+export const admins = pgTable('admins', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  username: text('username').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  createdAt: createdAt(),
+});
+
+export const adminSessions = pgTable('admin_sessions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  adminId: uuid('admin_id')
+    .notNull()
+    .references(() => admins.id),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdAt: createdAt(),
+  expiresAt: time('expires_at').notNull(),
+  endedAt: time('ended_at'),
+});
 
 export const loginCodes = pgTable(
   'login_codes',
@@ -192,8 +213,9 @@ export const auditLog = pgTable(
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     shopId: uuid('shop_id').references(() => shops.id),
-    /** Empty when our own job did it. */
+    /** Empty when an admin or our own job did it. */
     userId: uuid('user_id').references(() => users.id),
+    adminId: uuid('admin_id').references(() => admins.id),
     action: text('action', {
       enum: [
         'shop_created',
@@ -210,6 +232,9 @@ export const auditLog = pgTable(
         'invite_cancelled',
         'staff_joined',
         'staff_removed',
+        'admin_signed_in',
+        'reconciliation_run',
+        'payment_recovered',
       ],
     }).notNull(),
     /** The person or bank it was about, as they were called then. */
@@ -299,6 +324,50 @@ export const simulatorAccounts = pgTable('simulator_accounts', {
   accountNumber: text('account_number').notNull().unique(),
 });
 
+/** Also the simulator's own: every payment a customer made, whether its webhook reached us or not. */
+export const simulatorPayments = pgTable(
+  'simulator_payments',
+  {
+    reference: text('reference').primaryKey(),
+    accountNumber: text('account_number').notNull(),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
+    senderName: text('sender_name').notNull(),
+    senderBank: text('sender_bank').notNull(),
+    paidAt: time('paid_at').notNull(),
+  },
+  (table) => [index('simulator_payments_paid').on(table.paidAt)],
+);
+
+/** One comparison of the provider's list with ours. Running a day again adds a row. */
+export const reconciliationRuns = pgTable(
+  'reconciliation_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    day: date('day', { mode: 'string' }).notNull(),
+    provider: text('provider').notNull(),
+    /** Empty for the nightly job. */
+    adminId: uuid('admin_id').references(() => admins.id),
+    ledger: jsonb('ledger').$type<LedgerChecks>().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('reconciliation_runs_day').on(table.day, table.createdAt)],
+);
+
+export const reconciliationItems = pgTable(
+  'reconciliation_items',
+  {
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => reconciliationRuns.id),
+    reference: text('reference').notNull(),
+    providerKobo: bigint('provider_kobo', { mode: 'number' }),
+    ledgerKobo: bigint('ledger_kobo', { mode: 'number' }),
+    result: text('result', { enum: reconcileResults }).notNull(),
+    shop: text('shop'),
+  },
+  (table) => [primaryKey({ columns: [table.runId, table.reference] })],
+);
+
 /** Every webhook, exactly as it arrived. */
 export const providerEvents = pgTable(
   'provider_events',
@@ -358,6 +427,7 @@ export const payments = pgTable(
     // The second guard: the same payment is stored once, even under a different event.
     unique('payments_provider_ref').on(table.provider, table.providerRef),
     index('payments_sale').on(table.saleId),
+    index('payments_paid').on(table.provider, table.paidAt),
     index('payments_shop').on(table.shopId, table.createdAt, table.id),
     check('payments_amount_positive', sql`${table.amountKobo} > 0`),
   ],

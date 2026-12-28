@@ -38,3 +38,10 @@ export function formatWeekday(day: string): string {
 /** The day this many days later, or earlier if it is negative. */
 export const addDays = (day: string, days: number) =>
   new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
+
+/** When the customer sent it. Adds the day when it landed on a later one, so nobody is misled. */
+export function formatPaid({ paidAt, landedAt }: { paidAt: string; landedAt: string }): string {
+  const day = lagosDay(paidAt);
+  if (day === lagosDay(landedAt)) return formatTime(landedAt);
+  return `${formatDate(day)}, ${formatTime(paidAt)}`;
+}

@@ -1,4 +1,4 @@
-import { leftToPay, type SaleStatus } from '@chakam/shared';
+import { leftToPay, PAID_EARLY_MINUTES, type SaleStatus } from '@chakam/shared';
 
 /** How long a new sale can be matched without anyone choosing it. */
 const WINDOW = 60 * 60 * 1000;
@@ -21,10 +21,12 @@ export type Choice =
  * Which sale is this money for? Everyone pays into one account number, so the amount is all we
  * have to go on. The sender's name proves nothing: people often pay from someone else's account.
  */
-export function chooseSale(amountKobo: number, sales: OpenSale[], now: Date): Choice {
+export function chooseSale(amountKobo: number, sales: OpenSale[], paidAt: Date, now: Date): Choice {
   const fits = sales.filter(
     (sale) =>
       leftToPay(sale) === amountKobo &&
+      // A payment recovered days later must not turn a sale at the counter green.
+      sale.createdAt.getTime() - paidAt.getTime() <= PAID_EARLY_MINUTES * 60_000 &&
       (sale.status === 'part_paid' || now.getTime() - sale.createdAt.getTime() <= WINDOW),
   );
   const [first, second] = fits;

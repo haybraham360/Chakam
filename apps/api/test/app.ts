@@ -42,7 +42,12 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
     method: 'POST' | 'PUT' | 'GET' | 'DELETE',
     url: string,
     body?: object,
-    { token, ip = '10.0.0.1', key }: { token?: string; ip?: string; key?: string } = {},
+    {
+      token,
+      ip = '10.0.0.1',
+      key,
+      cookie,
+    }: { token?: string; ip?: string; key?: string; cookie?: string } = {},
   ) {
     const response = await app.inject({
       method,
@@ -51,6 +56,7 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
       remoteAddress: ip,
       headers: {
         ...(token && { authorization: `Bearer ${token}` }),
+        ...(cookie && { cookie }),
         ...(key && { 'idempotency-key': key }),
       },
     });
@@ -83,6 +89,7 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
     simulator,
     live,
     providers: { simulator },
+    books: { name: 'simulator', provider: simulator },
     onEventSaved: (listener: typeof eventSaved) => void (eventSaved = listener),
     onWithdrawalSaved: (listener: typeof withdrawalSaved) => void (withdrawalSaved = listener),
     codes,

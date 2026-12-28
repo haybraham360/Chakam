@@ -1,4 +1,10 @@
-import { firstName, type newSaleSchema, type Sale, type SaleStatus } from '@chakam/shared';
+import {
+  PAID_EARLY_MINUTES,
+  firstName,
+  type newSaleSchema,
+  type Sale,
+  type SaleStatus,
+} from '@chakam/shared';
 import { and, asc, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
@@ -71,6 +77,10 @@ export async function findSale(db: NodePgDatabase, shopId: string, id: string): 
             eq(payments.status, 'not_matched'),
             eq(payments.amountKobo, row.amountKobo - row.receivedKobo),
             gte(payments.createdAt, sql`(select created_at from sales where id = ${id})`),
+            gte(
+              payments.paidAt,
+              sql`(select created_at - make_interval(mins => ${PAID_EARLY_MINUTES}::int) from sales where id = ${id})`,
+            ),
           ),
         )
       : [],

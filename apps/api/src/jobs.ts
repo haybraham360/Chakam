@@ -4,6 +4,7 @@ import { PgBoss } from 'pg-boss';
 
 import type { Config } from './config';
 import { causeOf } from './errors';
+import { reconcileYesterday, type Books } from './modules/admin/reconcile';
 import type { Announce } from './modules/payments/live';
 import { processEvent, processWaitingEvents } from './modules/payments/process';
 import { expireSales } from './modules/sales/sales';
@@ -18,6 +19,7 @@ type Options = {
   providers: WebhookProviders;
   accounts: AccountProvider;
   payouts: PayoutProvider;
+  books: Books;
   announce: Announce;
   log: FastifyBaseLogger;
 };
@@ -26,6 +28,9 @@ const EVERY_MINUTE = '* * * * *';
 /** 8:00 PM, then twice more in case the server was down. Each shop is still paid once. */
 const EVENING = '0,10,20 20 * * *';
 const EVENING_PAYOUTS = 'evening-payouts';
+/** 2:00 AM, then twice more in case the provider was down. A finished day is not checked again. */
+const NIGHT = '0,20,40 2 * * *';
+const RECONCILE = 'reconcile';
 const PROCESS_EVENT = 'process-event';
 const SEND_WITHDRAWAL = 'send-withdrawal';
 
@@ -39,6 +44,7 @@ export async function startJobs({
   providers,
   accounts,
   payouts: provider,
+  books,
   announce,
   log,
 }: Options) {
@@ -90,10 +96,15 @@ export async function startJobs({
   );
   await boss.schedule(EVENING_PAYOUTS, EVENING, null, { tz: 'Africa/Lagos' });
 
+  await boss.createQueue(RECONCILE);
+  await boss.work(RECONCILE, () => reconcileYesterday(pool, books, log));
+  await boss.schedule(RECONCILE, NIGHT, null, { tz: 'Africa/Lagos' });
+
   return {
     sendWithdrawal: send,
     processEvent: (eventId: string) => boss.send(PROCESS_EVENT, { eventId }),
-    runNow: (name: keyof typeof sweepers | typeof EVENING_PAYOUTS) => boss.send(name),
+    runNow: (name: keyof typeof sweepers | typeof EVENING_PAYOUTS | typeof RECONCILE) =>
+      boss.send(name),
     stop: () => boss.stop({ graceful: true, timeout: 5000 }),
   };
 }

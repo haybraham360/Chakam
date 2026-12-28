@@ -20,11 +20,11 @@ const partPaid = (id: string, receivedKobo: number, changes: Partial<OpenSale> =
 describe('chooseSale', () => {
   it('matches when exactly one sale needs this exact amount', () => {
     const sales = [sale('a'), sale('b', { amountKobo: 230_000 })];
-    expect(chooseSale(500_000, sales, now)).toEqual({ kind: 'match', saleId: 'a' });
+    expect(chooseSale(500_000, sales, now, now)).toEqual({ kind: 'match', saleId: 'a' });
   });
 
   it('does not guess when two sales need this exact amount', () => {
-    expect(chooseSale(500_000, [sale('a'), sale('b')], now)).toEqual({
+    expect(chooseSale(500_000, [sale('a'), sale('b')], now, now)).toEqual({
       kind: 'ask',
       saleIds: ['a', 'b'],
     });
@@ -35,31 +35,50 @@ describe('chooseSale', () => {
     ['the payment is less than the sale', [sale('a', { amountKobo: 500_001 })]],
     ['the payment is more than the sale', [sale('a', { amountKobo: 499_999 })]],
   ])('leaves it when %s', (_, sales) => {
-    expect(chooseSale(500_000, sales, now)).toEqual({ kind: 'none' });
+    expect(chooseSale(500_000, sales, now, now)).toEqual({ kind: 'none' });
   });
 
   it('looks at what is still needed, not at the full price', () => {
     const sales = [partPaid('a', 300_000)];
-    expect(chooseSale(200_000, sales, now)).toEqual({ kind: 'match', saleId: 'a' });
-    expect(chooseSale(500_000, sales, now)).toEqual({ kind: 'none' });
+    expect(chooseSale(200_000, sales, now, now)).toEqual({ kind: 'match', saleId: 'a' });
+    expect(chooseSale(500_000, sales, now, now)).toEqual({ kind: 'none' });
   });
 
   it('asks when a new sale and the rest of a part-paid one need the same amount', () => {
     const sales = [sale('new', { amountKobo: 200_000 }), partPaid('old', 300_000)];
-    expect(chooseSale(200_000, sales, now)).toEqual({ kind: 'ask', saleIds: ['new', 'old'] });
+    expect(chooseSale(200_000, sales, now, now)).toEqual({ kind: 'ask', saleIds: ['new', 'old'] });
   });
 
   it('ignores a waiting sale older than 60 minutes', () => {
-    expect(chooseSale(500_000, [sale('a', { createdAt: minutesAgo(60) })], now).kind).toBe('match');
-    expect(chooseSale(500_000, [sale('a', { createdAt: minutesAgo(61) })], now).kind).toBe('none');
+    expect(chooseSale(500_000, [sale('a', { createdAt: minutesAgo(60) })], now, now).kind).toBe(
+      'match',
+    );
+    expect(chooseSale(500_000, [sale('a', { createdAt: minutesAgo(61) })], now, now).kind).toBe(
+      'none',
+    );
     // So an old forgotten sale does not get in the way of a new one.
     const both = [sale('old', { createdAt: minutesAgo(90) }), sale('new')];
-    expect(chooseSale(500_000, both, now)).toEqual({ kind: 'match', saleId: 'new' });
+    expect(chooseSale(500_000, both, now, now)).toEqual({ kind: 'match', saleId: 'new' });
   });
 
   it('keeps a part-paid sale however old it is', () => {
     const sales = [partPaid('a', 300_000, { createdAt: minutesAgo(600) })];
-    expect(chooseSale(200_000, sales, now)).toEqual({ kind: 'match', saleId: 'a' });
+    expect(chooseSale(200_000, sales, now, now)).toEqual({ kind: 'match', saleId: 'a' });
+  });
+});
+
+describe('a payment that is much older than the sale', () => {
+  it('is never matched to it, so a recovered payment cannot turn it green', () => {
+    const yesterday = minutesAgo(24 * 60);
+    expect(chooseSale(500_000, [sale('a')], yesterday, now)).toEqual({ kind: 'none' });
+    const rest = [partPaid('a', 300_000)];
+    expect(chooseSale(200_000, rest, yesterday, now)).toEqual({ kind: 'none' });
+  });
+
+  it('may be up to 10 minutes older, for a customer who pays first', () => {
+    // The sale was started 5 minutes ago.
+    expect(chooseSale(500_000, [sale('a')], minutesAgo(15), now).kind).toBe('match');
+    expect(chooseSale(500_000, [sale('a')], minutesAgo(16), now).kind).toBe('none');
   });
 });
 

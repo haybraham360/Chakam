@@ -1,14 +1,16 @@
 import { randomInt, randomUUID } from 'node:crypto';
 
-import { and, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, lt } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 
-import { simulatorAccounts, simulatorPayouts } from '../db/schema';
+import { startOfDay } from '../db/days';
+import { simulatorAccounts, simulatorPayments, simulatorPayouts } from '../db/schema';
 import { signWebhook, verifySignature } from './signature';
 import type {
   AccountProvider,
+  BooksProvider,
   PayoutAnswer,
   PayoutProvider,
   ProviderEvent,
@@ -45,7 +47,7 @@ export type SimulatedPayment = z.input<typeof paymentSchema>;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** A pretend payment provider. It keeps its own records, as a real one would. */
-export class Simulator implements AccountProvider, PayoutProvider, WebhookProvider {
+export class Simulator implements AccountProvider, PayoutProvider, WebhookProvider, BooksProvider {
   /** Set to false to act like a provider that is down. */
   available = true;
   /** How the next payouts will go. */
@@ -191,8 +193,42 @@ export class Simulator implements AccountProvider, PayoutProvider, WebhookProvid
     return { key, kind: 'payment_received', payment: { providerRef: reference, ...payment } };
   }
 
+  /** A customer pays. The provider has the money from now on, whether we hear about it or not. */
+  async takePayment({ paidAt, ...payment }: z.output<typeof paymentSchema>) {
+    await drizzle(this.pool)
+      .insert(simulatorPayments)
+      .values({ ...payment, paidAt });
+  }
+
+  async listReceived(day: string) {
+    if (!this.available) throw new Error('The simulator is turned off');
+    const rows = await drizzle(this.pool)
+      .select()
+      .from(simulatorPayments)
+      .where(
+        and(
+          gte(simulatorPayments.paidAt, startOfDay(day)),
+          lt(simulatorPayments.paidAt, startOfDay(day, 1)),
+        ),
+      )
+      .orderBy(asc(simulatorPayments.paidAt));
+    return rows.map(({ reference, ...payment }) => ({ providerRef: reference, ...payment }));
+  }
+
+  async findPayment(reference: string) {
+    if (!this.available) throw new Error('The simulator is turned off');
+    const [payment] = await drizzle(this.pool)
+      .select()
+      .from(simulatorPayments)
+      .where(eq(simulatorPayments.reference, reference));
+    return payment && this.paymentWebhook(payment).body;
+  }
+
   /** The provider's side: what it would send us when a customer pays. */
-  paymentWebhook(id: string, data: SimulatedPayment, { badSignature = false } = {}) {
+  paymentWebhook(
+    data: SimulatedPayment,
+    { badSignature = false, id = `evt_${data.reference}` } = {},
+  ) {
     return this.webhook({ id, type: 'payment.received', data }, badSignature);
   }
 

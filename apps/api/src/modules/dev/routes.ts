@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
+import { addDays, lagosDay } from '@chakam/shared';
 import { parse } from '../../errors';
 import { payoutModes, type Simulator } from '../../providers/simulator';
 
@@ -47,6 +48,34 @@ export function devRoutes(
     return reply.code(204).send();
   });
 
+  /** One lost webhook and one invented payment, dated yesterday, for reconciliation to find. */
+  app.post('/dev/break-books', async (request) => {
+    const { accountNumber } = parse(paymentBody.pick({ accountNumber: true }), request.body);
+    const day = addDays(lagosDay(Date.now()), -1);
+    const make = (amountKobo: number, minute: number) => ({
+      accountNumber,
+      amountKobo,
+      reference: `SIM-${randomBytes(6).toString('hex').toUpperCase()}`,
+      senderName: 'Tunde Bakare',
+      senderBank: 'OPay',
+      paidAt: new Date(`${day}T12:${minute}:00+01:00`),
+    });
+    const tell = (payment: ReturnType<typeof make>) =>
+      simulator.deliver(
+        simulator.paymentWebhook({ ...payment, paidAt: payment.paidAt.toISOString() }),
+      );
+
+    for (const payment of [make(500_000, 10), make(1_250_000, 11), make(450_000, 12)]) {
+      await simulator.takePayment(payment);
+      await tell(payment);
+    }
+    const dropped = make(700_000, 13);
+    await simulator.takePayment(dropped);
+    const invented = make(180_000, 14);
+    await tell(invented);
+    return { day, dropped: dropped.reference, invented: invented.reference };
+  });
+
   const timers = new Set<NodeJS.Timeout>();
   app.addHook('onClose', async () => timers.forEach((timer) => clearTimeout(timer)));
 
@@ -56,9 +85,11 @@ export function devRoutes(
 
     // Goes through the real webhook route, signature check and all.
     const deliver = async () => {
+      const paidAt = new Date();
+      // A bad signature means it did not come from the provider, so the provider has no record of it.
+      if (!badSignature) await simulator.takePayment({ ...payment, reference, paidAt });
       const { body, headers } = simulator.paymentWebhook(
-        `evt_${reference}`,
-        { ...payment, reference, paidAt: new Date().toISOString() },
+        { ...payment, reference, paidAt: paidAt.toISOString() },
         { badSignature },
       );
       const send = () =>

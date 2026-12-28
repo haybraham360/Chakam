@@ -29,6 +29,7 @@ const jobs = await startJobs({
   providers: { simulator: provider },
   accounts: provider,
   payouts: provider,
+  books: { name: 'simulator', provider },
   announce: live.announce,
   log: app.log,
 });

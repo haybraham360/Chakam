@@ -1,6 +1,7 @@
 import {
   firstName,
   formatNaira,
+  formatPaid,
   formatTime,
   leftToPay,
   type OpenSale,
@@ -122,7 +123,7 @@ function Choose({ payment, sales, error, onError }: Props) {
           <View style={styles.flex}>
             <Amount kobo={payment.amountKobo} variant="title" />
             <AppText tone="muted" style={styles.small}>
-              {payment.senderName}, {payment.senderBank}, {formatTime(payment.landedAt)}
+              {payment.senderName}, {payment.senderBank}, {formatPaid(payment)}
             </AppText>
           </View>
         </View>

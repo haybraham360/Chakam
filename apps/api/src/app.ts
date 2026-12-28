@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 
 import { isDevelopment, type Config } from './config';
 import { handleErrors } from './errors';
+import { adminRoutes } from './modules/admin/routes';
 import { printCode, type SendCode } from './modules/auth/codes';
 import { authRoutes } from './modules/auth/routes';
 import { devRoutes } from './modules/dev/routes';
@@ -95,6 +96,12 @@ export function buildApp({
     saleRoutes(scope, { pool, config, live });
     withdrawalRoutes(scope, { pool, config, provider, onWithdrawalSaved });
     liveRoutes(scope, { config, live });
+    adminRoutes(scope, {
+      pool,
+      config,
+      books: { name: 'simulator', provider },
+      announce: live.announce,
+    });
     if (isDevelopment(config)) {
       devRoutes(scope, {
         simulator: provider,

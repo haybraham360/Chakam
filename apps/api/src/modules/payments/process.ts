@@ -114,7 +114,7 @@ async function recordPayment(
     return same ? { status: 'done' } : { status: 'needs_review', note: 'reference_reused' };
   }
 
-  const choice = chooseSale(payment.amountKobo, openSales, new Date());
+  const choice = chooseSale(payment.amountKobo, openSales, payment.paidAt, new Date());
   const sale =
     choice.kind === 'match' ? openSales.find(({ id }) => id === choice.saleId) : undefined;
   if (sale) await addPayment(db, sale, { id: saved.id, amountKobo: payment.amountKobo }, null);

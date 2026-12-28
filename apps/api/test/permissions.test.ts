@@ -17,12 +17,22 @@ const access = {
     'POST /auth/verify',
     'POST /auth/refresh',
     'POST /auth/logout',
+    'POST /admin/sign-in',
+    'POST /admin/sign-out',
     'POST /webhooks/simulator', // Checks a signature instead. See signature.test.ts.
     // Never loaded in production or on the demo.
     'POST /dev/evening-payouts',
     'POST /dev/simulator',
     'POST /dev/reject-payout',
     'POST /dev/simulate-payment',
+    'POST /dev/break-books',
+  ],
+  /** A shop's sign-in is worth nothing here, not even the owner's. */
+  adminOnly: [
+    'GET /admin/me',
+    'GET /admin/reconciliation/:date',
+    'POST /admin/reconciliation/:date/run',
+    'POST /admin/reconciliation/:date/recover',
   ],
   signedIn: ['PUT /me/pin', 'POST /me/pin/check', 'POST /shops', 'GET /shops/current'],
   staff: [
@@ -67,10 +77,15 @@ afterAll(() => api.close());
 
 function ask(route: string, token?: string) {
   const [method, url] = route.split(' ') as ['GET' | 'POST' | 'PUT' | 'DELETE', string];
-  return api.call(method, url.replace(':id', randomUUID()), method === 'GET' ? undefined : {}, {
-    token,
-    key: randomUUID(),
-  });
+  return api.call(
+    method,
+    url.replace(':id', randomUUID()).replace(':date', '2026-01-01'),
+    method === 'GET' ? undefined : {},
+    {
+      token,
+      key: randomUUID(),
+    },
+  );
 }
 
 describe('every route', () => {
@@ -82,6 +97,12 @@ describe('every route', () => {
   it.each(access.ownerOnly)('refuses staff: %s', async (route) => {
     expect(await ask(route, staff)).toMatchObject({ status: 403, body: { error: 'owner_only' } });
     expect([401, 403]).not.toContain((await ask(route, owner)).status);
+  });
+
+  it.each(access.adminOnly)('refuses everyone in a shop: %s', async (route) => {
+    for (const token of [owner, staff, undefined]) {
+      expect((await ask(route, token)).status).toBe(401);
+    }
   });
 
   it.each([...access.staff, ...access.signedIn])('lets staff in: %s', async (route) => {

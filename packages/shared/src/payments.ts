@@ -9,6 +9,8 @@ export const paymentSchema = z.object({
   reference: z.string(),
   /** When Chakam confirmed the money. Lists and daily totals both use this time. */
   landedAt: z.string(),
+  /** When the customer sent it. Long before landedAt if its webhook was lost and recovered. */
+  paidAt: z.string(),
   /** Empty until it is matched. The person who started the sale is who it was confirmed to. */
   sale: z.object({ id: z.string(), number: z.int(), startedBy: z.string().nullable() }).nullable(),
 });

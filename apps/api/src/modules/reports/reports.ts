@@ -3,12 +3,10 @@ import { and, count, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 
+import { startOfDay } from '../../db/days';
 import { auditLog, payments, sales, users } from '../../db/schema';
 
 const PAGE = 30;
-
-const startOf = (day: string, plusDays = 0) =>
-  sql`(${day}::date + ${plusDays}::int)::timestamp at time zone 'Africa/Lagos'`;
 
 /**
  * One query, so every number comes from the same moment. With several, a payment landing between
@@ -29,8 +27,8 @@ export async function dailyReport(pool: Pool, shopId: string, day: string): Prom
     .where(
       and(
         eq(payments.shopId, shopId),
-        gte(payments.createdAt, startOf(day)),
-        lt(payments.createdAt, startOf(day, 1)),
+        gte(payments.createdAt, startOfDay(day)),
+        lt(payments.createdAt, startOfDay(day, 1)),
       ),
     )
     .groupBy(payments.status, users.id, users.name);
@@ -94,6 +92,13 @@ export function describe({ action, who, about, sale, amountKobo }: Entry): strin
       return `${person} cancelled the invite for ${about}`;
     case 'staff_joined':
       return `${person} joined the shop`;
+    case 'payment_recovered':
+      return `Chakam added a payment of ${money} that had been missed`;
+    // These two are about the whole of Chakam, so no shop sees them.
+    case 'admin_signed_in':
+      return 'An admin signed in';
+    case 'reconciliation_run':
+      return `The books for ${about} were checked`;
     case 'staff_removed':
       return `${person} removed ${about ?? 'someone'} from the shop`;
   }

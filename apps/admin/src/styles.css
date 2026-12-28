@@ -1,0 +1,278 @@
+@font-face {
+  font-family: Unbounded;
+  font-weight: 700;
+  src: url('@expo-google-fonts/unbounded/700Bold/Unbounded_700Bold.ttf');
+}
+@font-face {
+  font-family: Geologica;
+  font-weight: 400;
+  src: url('@expo-google-fonts/geologica/400Regular/Geologica_400Regular.ttf');
+}
+@font-face {
+  font-family: Geologica;
+  font-weight: 600;
+  src: url('@expo-google-fonts/geologica/600SemiBold/Geologica_600SemiBold.ttf');
+}
+
+:root {
+  color-scheme: dark;
+  --ground: #0b0c10;
+  --card: #181a21;
+  --raised: #272a33;
+  --line: #2b2e37;
+  --muted: #a9aeba;
+  --yellow: #ffd02e;
+  --landed: #3be58b;
+  --warn: #ffa14a;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: #fff;
+  font:
+    400 16px/1.4 Geologica,
+    sans-serif;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+h1,
+.tile strong,
+.logo {
+  font-family: Unbounded, sans-serif;
+  font-weight: 700;
+  line-height: 1.12;
+}
+h1 {
+  font-size: 32px;
+  letter-spacing: -1.1px;
+}
+h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+b,
+.strong {
+  font-weight: 600;
+}
+.muted {
+  color: var(--muted);
+}
+.landed {
+  color: var(--landed);
+}
+.warn {
+  color: var(--warn);
+}
+
+button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--raised);
+  color: #fff;
+  font:
+    600 14px Geologica,
+    sans-serif;
+  cursor: pointer;
+}
+button.yellow {
+  min-height: 52px;
+  padding: 0 26px;
+  background: var(--yellow);
+  color: var(--ground);
+  font-size: 16px;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+nav {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 32px 16px;
+  background: var(--card);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 20px;
+  font-size: 23px;
+  letter-spacing: -0.7px;
+}
+nav a {
+  padding: 13px 18px;
+  border-radius: 24px;
+  background: #fff;
+  color: var(--ground);
+  text-decoration: none;
+}
+.who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 20px 0 0 18px;
+}
+.layout main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 32px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.days {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.days button {
+  width: 44px;
+  padding: 0;
+  font-size: 22px;
+}
+.days label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+input {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid #767c8a;
+  border-radius: 20px;
+  background: var(--card);
+  color: #fff;
+  font: inherit;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.tile,
+.card {
+  border-radius: 24px;
+  background: var(--card);
+}
+.tile {
+  flex: 1 1 150px;
+  padding: 18px 20px;
+}
+.tile strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 28px;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
+.card {
+  padding: 18px 20px;
+}
+.table {
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.table > p {
+  padding: 12px;
+}
+table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+th {
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+}
+td {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+th.money,
+td.money {
+  text-align: right;
+}
+td.details {
+  padding: 4px 12px 20px;
+  border: 0;
+}
+.details p {
+  max-width: 65ch;
+}
+.details button {
+  margin-top: 14px;
+}
+ul {
+  list-style: none;
+}
+li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+li + li {
+  margin-top: 14px;
+}
+li small {
+  display: block;
+  font-size: 14px;
+}
+
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 12vh 20px;
+}
+.sign-in .logo {
+  padding: 0;
+}
+form,
+form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+form {
+  gap: 18px;
+}

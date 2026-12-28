@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 import { paymentSchema } from './payments';
 
+/** Some customers pay just before the sale is typed in. Anything older is not for this sale. */
+export const PAID_EARLY_MINUTES = 10;
+
 /** ₦50 to ₦5,000,000 */
 export const SMALLEST_SALE = 5_000;
 export const LARGEST_SALE = 500_000_000;

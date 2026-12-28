@@ -1,4 +1,11 @@
-import { formatNaira, groupAccountNumber, leftToPay, type Sale, type Shop } from '@chakam/shared';
+import {
+  formatNaira,
+  groupAccountNumber,
+  leftToPay,
+  PAID_EARLY_MINUTES,
+  type Sale,
+  type Shop,
+} from '@chakam/shared';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -25,7 +32,9 @@ export function WaitingScreen({ sale, shop, onLeave }: Props) {
   const unclear = sale.possiblePayments[0];
   // A customer may send the wrong amount. Without this, staff would only see "No money yet".
   const newest = usePayments('not_matched').data?.pages[0]?.payments[0];
-  const other = newest && newest.landedAt >= sale.startedAt ? newest : undefined;
+  const oldest = Date.parse(sale.startedAt) - PAID_EARLY_MINUTES * 60_000;
+  const isNew = newest && newest.landedAt >= sale.startedAt && Date.parse(newest.paidAt) >= oldest;
+  const other = isNew ? newest : undefined;
   const toCheck = unclear ?? other;
 
   async function attempt(work: () => Promise<unknown>) {

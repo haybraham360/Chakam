@@ -43,10 +43,14 @@ export interface PaymentProvider {
   verifyWebhook(rawBody: Buffer, headers: Record<string, string | undefined>): boolean;
   /** Throws if it makes no sense. */
   readWebhook(rawBody: Buffer): ProviderEvent;
-  listReceived(date: string): Promise<{ providerRef: string; amountKobo: number }[]>;
+  /** Everything customers paid on one Lagos day, by the provider's own records. */
+  listReceived(day: string): Promise<ReceivedPayment[]>;
+  /** The same event its webhook carries, for one that got lost. */
+  findPayment(providerRef: string): Promise<Buffer | undefined>;
 }
 
-/** The parts built so far. Step 11 adds the rest. */
+/** Each part of the code asks only for what it needs. */
+export type BooksProvider = Pick<PaymentProvider, 'listReceived' | 'findPayment'>;
 export type AccountProvider = Pick<PaymentProvider, 'createAccount'>;
 export type PayoutProvider = Pick<
   PaymentProvider,

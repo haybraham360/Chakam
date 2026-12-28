@@ -16,20 +16,23 @@ const columns = {
   status: payments.status,
   reference: payments.providerRef,
   landedAt: payments.createdAt,
+  paidAt: payments.paidAt,
   sale: { id: sales.id, number: sales.number, startedBy: users.name },
 };
 
-type Row = Omit<Payment, 'landedAt' | 'sale'> & {
+type Row = Omit<Payment, 'landedAt' | 'paidAt' | 'sale'> & {
   landedAt: Date;
+  paidAt: Date;
   /** Every part is null when there is no sale to join. */
   sale: { id: string | null; number: number | null; startedBy: string | null };
 };
 
-function toPayment({ landedAt, sale, ...row }: Row): Payment {
+function toPayment({ landedAt, paidAt, sale, ...row }: Row): Payment {
   const { id, number, startedBy } = sale;
   return {
     ...row,
     landedAt: landedAt.toISOString(),
+    paidAt: paidAt.toISOString(),
     sale: id !== null && number !== null ? { id, number, startedBy } : null,
   };
 }
