@@ -1,67 +1,92 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { getHealth } from '@/api';
+import { Amount } from '@/components/Amount';
+import { AppText } from '@/components/AppText';
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { Logo } from '@/components/Logo';
+import { Screen } from '@/components/Screen';
+import { color, font, space } from '@/theme';
 
-const messages = {
-  checking: 'Checking the API…',
-  connected: 'API connected',
-  database: 'API is running, but the database is down',
-  failed: 'Cannot reach the API',
-};
+const openPhone = () => router.push('/phone');
+// In development, press and hold the logo to open the component kit.
+const openKit = __DEV__ ? () => router.push('/kit') : undefined;
 
-async function checkApi(): Promise<keyof typeof messages> {
-  try {
-    const health = await getHealth();
-    return health.status === 'ok' ? 'connected' : 'database';
-  } catch {
-    return 'failed';
-  }
-}
-
-// Temporary screen for step 01. Splash and Welcome replace it in step 02.
-export default function SetupCheck() {
-  const [state, setState] = useState<keyof typeof messages>('checking');
-
-  useEffect(() => {
-    checkApi().then(setState);
-  }, []);
-
-  const retry = useCallback(() => {
-    setState('checking');
-    checkApi().then(setState);
-  }, []);
-
+/** Screen 01 */
+export default function Welcome() {
   return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>Chakam</Text>
-      <Text style={styles.message} accessibilityLiveRegion="polite">
-        {messages[state]}
-      </Text>
-      <Pressable accessibilityRole="button" onPress={retry} style={styles.button}>
-        <Text style={styles.buttonText}>Check again</Text>
+    <Screen
+      background="glow"
+      footer={
+        <>
+          <Button title="Set up my shop" onPress={openPhone} />
+          <Button title="I already have an account" variant="text" onPress={openPhone} />
+        </>
+      }
+    >
+      <Pressable
+        accessibilityRole="image"
+        accessibilityLabel="Chakam"
+        onLongPress={openKit}
+        style={styles.logo}
+      >
+        <Logo />
       </Pressable>
-    </View>
+
+      <View style={styles.example}>
+        <View style={styles.landed}>
+          <View style={styles.landedTitle}>
+            <Icon name="check" size={20} tone="ground" weight={3} />
+            <AppText variant="label" tone="ground" style={styles.flex}>
+              Money has landed
+            </AppText>
+          </View>
+          <Amount kobo={500000} tone="ground" />
+          <AppText tone="ground" style={styles.sender}>
+            Tunde Bakare, from OPay
+          </AppText>
+        </View>
+        <View style={styles.staff}>
+          <Avatar name="Blessing Eze" />
+          <AppText style={[styles.flex, styles.note]}>
+            Blessing at the counter saw it too. No need to call you.
+          </AppText>
+        </View>
+      </View>
+
+      <AppText variant="title" style={styles.title}>
+        Know when the money has really landed
+      </AppText>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
+  flex: { flex: 1 },
+  logo: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  example: { flexGrow: 1, justifyContent: 'center', gap: 10, paddingVertical: space.xxl },
+  landed: {
+    gap: space.md,
+    padding: 22,
+    borderRadius: 28,
+    backgroundColor: color.landed,
+    transform: [{ rotate: '-3deg' }],
+  },
+  landedTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sender: { fontFamily: font.medium, fontSize: 15 },
+  staff: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-    padding: 24,
-    backgroundColor: '#0B0C10',
+    gap: space.md,
+    marginLeft: 28,
+    paddingHorizontal: 18,
+    paddingVertical: space.lg,
+    borderRadius: 28,
+    backgroundColor: color.ground,
+    transform: [{ rotate: '2deg' }],
   },
-  title: { color: '#FFFFFF', fontSize: 27, fontWeight: '700' },
-  message: { color: '#A9AEBA', fontSize: 16, textAlign: 'center' },
-  button: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    borderRadius: 999,
-    backgroundColor: '#FFD02E',
-  },
-  buttonText: { color: '#0B0C10', fontSize: 16, fontWeight: '600' },
+  note: { fontSize: 15, lineHeight: 21 },
+  title: { fontSize: 33, lineHeight: 38, letterSpacing: -1.2 },
 });
