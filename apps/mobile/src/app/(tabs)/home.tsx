@@ -20,7 +20,7 @@ import { color, font, radius, space } from '@/theme';
 const LATEST = 3;
 const openNumber = () => router.push('/account-number');
 const openWithdraw = () => router.push('/withdraw');
-const openReport = () => router.push({ pathname: '/soon', params: { title: 'Today’s report' } });
+const openReport = () => router.push('/report');
 
 /** Screen 06 */
 export default function Home() {

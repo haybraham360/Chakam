@@ -43,6 +43,13 @@
       "when": 1798473577272,
       "tag": "0005_withdrawals",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798474803284,
+      "tag": "0006_staff",
+      "breakpoints": true
     }
   ]
 }

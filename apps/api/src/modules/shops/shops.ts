@@ -7,7 +7,7 @@ import type { z } from 'zod';
 
 import { auditLog, memberships, shops, users, virtualAccounts } from '../../db/schema';
 import { withTransaction } from '../../db/transaction';
-import { causeOf } from '../../errors';
+import { ApiError, causeOf } from '../../errors';
 import { createShopAccount } from '../../ledger/accounts';
 import type { AccountProvider } from '../../providers/types';
 import { checkIdentity } from './identity';
@@ -45,6 +45,26 @@ export async function createShop(
 
   const shopId = await withTransaction(pool, async (tx) => {
     const db = drizzle(tx);
+    // Joining as staff locks this row too, so nobody can end up in two shops. The weaker lock lets
+    // other rows point at this person meanwhile. A full one deadlocks with openAccount below.
+    await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+    const [staff] = await db
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.userId, userId),
+          eq(memberships.role, 'staff'),
+          eq(memberships.status, 'active'),
+        ),
+      );
+    if (staff) {
+      throw new ApiError(
+        409,
+        'already_staff',
+        'You are on another shop’s staff. Ask its owner to remove you first.',
+      );
+    }
     const [shop] = await db
       .insert(shops)
       .values({

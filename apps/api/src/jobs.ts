@@ -2,16 +2,19 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Pool } from 'pg';
 import { PgBoss } from 'pg-boss';
 
+import type { Config } from './config';
 import { causeOf } from './errors';
 import type { Announce } from './modules/payments/live';
 import { processEvent, processWaitingEvents } from './modules/payments/process';
 import { expireSales } from './modules/sales/sales';
 import { finishPendingShops } from './modules/shops/shops';
+import { runEveningPayouts } from './modules/withdrawals/evening';
 import { checkWithdrawals, sendWithdrawal } from './modules/withdrawals/payouts';
 import type { AccountProvider, PayoutProvider, WebhookProviders } from './providers/types';
 
 type Options = {
   pool: Pool;
+  config: Config;
   providers: WebhookProviders;
   accounts: AccountProvider;
   payouts: PayoutProvider;
@@ -20,6 +23,9 @@ type Options = {
 };
 
 const EVERY_MINUTE = '* * * * *';
+/** 8:00 PM, then twice more in case the server was down. Each shop is still paid once. */
+const EVENING = '0,10,20 20 * * *';
+const EVENING_PAYOUTS = 'evening-payouts';
 const PROCESS_EVENT = 'process-event';
 const SEND_WITHDRAWAL = 'send-withdrawal';
 
@@ -29,6 +35,7 @@ const SEND_WITHDRAWAL = 'send-withdrawal';
  */
 export async function startJobs({
   pool,
+  config,
   providers,
   accounts,
   payouts: provider,
@@ -76,10 +83,17 @@ export async function startJobs({
     },
   );
 
+  const send = (id: string) => boss.send(SEND_WITHDRAWAL, { id });
+  await boss.createQueue(EVENING_PAYOUTS);
+  await boss.work(EVENING_PAYOUTS, () =>
+    runEveningPayouts({ pool, config, log, onWithdrawalSaved: send }),
+  );
+  await boss.schedule(EVENING_PAYOUTS, EVENING, null, { tz: 'Africa/Lagos' });
+
   return {
-    sendWithdrawal: (id: string) => boss.send(SEND_WITHDRAWAL, { id }),
+    sendWithdrawal: send,
     processEvent: (eventId: string) => boss.send(PROCESS_EVENT, { eventId }),
-    runNow: (name: keyof typeof sweepers) => boss.send(name),
+    runNow: (name: keyof typeof sweepers | typeof EVENING_PAYOUTS) => boss.send(name),
     stop: () => boss.stop({ graceful: true, timeout: 5000 }),
   };
 }

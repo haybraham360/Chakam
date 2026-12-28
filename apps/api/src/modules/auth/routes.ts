@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { isDevelopment, type Config } from '../../config';
 import { users } from '../../db/schema';
 import { parse } from '../../errors';
+import { acceptInvite } from '../staff/staff';
 import { requestCode, useCode, type SendCode } from './codes';
 import { checkPin, savePin } from './pin';
 import { endSession, refreshSession, requireUser, startSession } from './sessions';
@@ -28,9 +29,18 @@ const pinCheckBody = z.object({ pin: pinSchema });
  */
 const perHour = (max: number) => ({ config: { rateLimit: { max, timeWindow: '1 hour' } } });
 
-type Options = { pool: Pool; config: Config; sendCode: SendCode };
+type Options = {
+  pool: Pool;
+  config: Config;
+  sendCode: SendCode;
+  /** Someone joined a shop by signing in. */
+  onStaffJoined: (shopId: string) => Promise<unknown>;
+};
 
-export function authRoutes(app: FastifyInstance, { pool, config, sendCode }: Options) {
+export function authRoutes(
+  app: FastifyInstance,
+  { pool, config, sendCode, onStaffJoined }: Options,
+) {
   app.post('/auth/code', perHour(30), async (request, reply): Promise<CodeSent> => {
     const { phone } = parse(codeBody, request.body);
     const code = await requestCode(pool, config, sendCode, phone);
@@ -51,6 +61,13 @@ export function authRoutes(app: FastifyInstance, { pool, config, sendCode }: Opt
       .from(users)
       .where(eq(users.phone, phone));
     if (!user) throw new Error('The user disappeared during sign-in');
+
+    const joined = await acceptInvite(pool, { userId: user.id, phone });
+    if (joined) {
+      onStaffJoined(joined).catch((error) =>
+        request.log.error({ err: error }, 'Could not tell the owner'),
+      );
+    }
 
     const tokens = await startSession(db, config, user.id, device ?? null);
     return { ...tokens, user: { phone, hasPin: user.hasPin } };

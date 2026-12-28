@@ -45,6 +45,8 @@ export const withdrawalSetupSchema = z.object({
   availableKobo: z.int(),
   feeKobo: z.int(),
   leftTodayKobo: z.int(),
+  /** Sends everything at 8:00 PM each day. */
+  eveningPayout: z.boolean(),
 });
 export type WithdrawalSetup = z.infer<typeof withdrawalSetupSchema>;
 
@@ -53,7 +55,7 @@ export const mostToWithdraw = ({
   availableKobo,
   feeKobo,
   leftTodayKobo,
-}: Omit<WithdrawalSetup, 'bankAccount'>) =>
+}: Pick<WithdrawalSetup, 'availableKobo' | 'feeKobo' | 'leftTodayKobo'>) =>
   Math.max(0, Math.min(availableKobo - feeKobo, leftTodayKobo));
 
 export const newWithdrawalSchema = z.object({
@@ -62,6 +64,9 @@ export const newWithdrawalSchema = z.object({
   bankAccountId: z.uuid(),
   pin: pinSchema,
 });
+
+/** Turning it on needs the PIN, because it moves money. Turning it off does not. */
+export const eveningPayoutSchema = z.object({ on: z.boolean(), pin: pinSchema.optional() });
 
 export const withdrawalStatusSchema = z.enum([
   'created',

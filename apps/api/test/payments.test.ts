@@ -213,6 +213,7 @@ describe('the job runner', () => {
   it('processes a payment by itself soon after the webhook', async () => {
     const jobs = await startJobs({
       pool: api.pool,
+      config: api.config,
       providers: api.providers,
       accounts: api.simulator,
       payouts: api.simulator,

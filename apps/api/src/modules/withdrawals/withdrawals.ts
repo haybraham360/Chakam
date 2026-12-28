@@ -89,7 +89,8 @@ async function leftToday(db: NodePgDatabase, shopId: string) {
   return Math.max(0, LARGEST_DAILY_WITHDRAWAL - (today?.kobo ?? 0));
 }
 
-async function readSetup(client: Pool | Tx, config: Config, shopId: string) {
+/** Give it a transaction that holds the shop's lock when money is about to move. */
+export async function readSetup(client: Pool | Tx, config: Config, shopId: string) {
   const db = drizzle(client);
   const account = await currentBankAccount(db, shopId);
   return {
@@ -106,7 +107,15 @@ export async function withdrawalSetup(
   shopId: string,
 ): Promise<WithdrawalSetup> {
   const { account, ...money } = await readSetup(pool, config, shopId);
-  return { ...money, bankAccount: account ? toBankAccount(account) : null };
+  const [shop] = await drizzle(pool)
+    .select({ eveningPayout: shops.eveningPayout })
+    .from(shops)
+    .where(eq(shops.id, shopId));
+  return {
+    ...money,
+    bankAccount: account ? toBankAccount(account) : null,
+    eveningPayout: shop?.eveningPayout ?? false,
+  };
 }
 
 // ---- Asking
@@ -150,32 +159,53 @@ export async function createWithdrawal(
       }
       refuseAmount(amountKobo, money);
 
-      const [saved] = await db
-        .insert(withdrawals)
-        .values({
-          shopId,
-          bankAccountId,
-          requestedBy: userId,
-          amountKobo,
-          feeKobo: money.feeKobo,
-          // Ours, and never changed. Every retry carries it, so the provider pays once.
-          reference: `chakam-${randomUUID()}`,
-        })
-        .returning({ id: withdrawals.id, reference: withdrawals.reference });
-      if (!saved) throw new Error('The withdrawal was not saved');
-      await postTransaction(tx, {
-        ...withdrawalSent(await getAccounts(tx, shopId), amountKobo, money.feeKobo),
-        reference: saved.reference,
+      const id = await takeMoney(tx, {
+        shopId,
+        userId,
+        bankAccountId,
+        amountKobo,
+        feeKobo: money.feeKobo,
+        reference: `chakam-${randomUUID()}`,
       });
-      await db
-        .insert(auditLog)
-        .values({ shopId, userId, action: 'withdrawal_requested', amountKobo });
-      return findWithdrawal(db, shopId, saved.id);
+      return findWithdrawal(db, shopId, id);
     }),
   );
 }
 
-function refuseAmount(amountKobo: number, money: Omit<WithdrawalSetup, 'bankAccount'>) {
+type NewWithdrawal = {
+  shopId: string;
+  /** Empty for the evening payout. */
+  userId: string | null;
+  bankAccountId: string;
+  amountKobo: number;
+  feeKobo: number;
+  /** Ours, and never changed. Every retry carries it, so the provider pays once. */
+  reference: string;
+};
+
+/** Saves a withdrawal and moves its money, together. The caller must hold the shop's lock. */
+export async function takeMoney(tx: Tx, { userId, ...withdrawal }: NewWithdrawal) {
+  const { shopId, amountKobo, feeKobo, reference } = withdrawal;
+  const db = drizzle(tx);
+  const [saved] = await db
+    .insert(withdrawals)
+    .values({ ...withdrawal, requestedBy: userId })
+    .returning({ id: withdrawals.id });
+  if (!saved) throw new Error('The withdrawal was not saved');
+  await postTransaction(tx, {
+    ...withdrawalSent(await getAccounts(tx, shopId), amountKobo, feeKobo),
+    reference,
+  });
+  await db.insert(auditLog).values({
+    shopId,
+    userId,
+    action: userId ? 'withdrawal_requested' : 'evening_payout_sent',
+    amountKobo,
+  });
+  return saved.id;
+}
+
+function refuseAmount(amountKobo: number, money: Parameters<typeof mostToWithdraw>[0]) {
   if (amountKobo < SMALLEST_WITHDRAWAL) {
     throw new ApiError(
       400,

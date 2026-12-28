@@ -27,3 +27,14 @@ export function formatDay(day: string, now: number = Date.now()): string {
   if (day === lagosDay(now - DAY)) return 'Yesterday';
   return formatDate(day);
 }
+
+/** Mon 28 Dec */
+export function formatWeekday(day: string): string {
+  const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(day).getUTCDay()];
+  const [, month, date] = day.split('-');
+  return `${weekday} ${Number(date)} ${months[Number(month) - 1]}`;
+}
+
+/** The day this many days later, or earlier if it is negative. */
+export const addDays = (day: string, days: number) =>
+  new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);

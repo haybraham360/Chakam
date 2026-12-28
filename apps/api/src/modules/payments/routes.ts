@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Config } from '../../config';
 import { ApiError, parse } from '../../errors';
 import { getShopBalance } from '../../ledger/accounts';
-import { requireMember, requireOwner } from '../shops/members';
+import { requireAccess } from '../shops/members';
 import { findPayment, listPayments, receivedToday } from './payments';
 
 const listQuery = z.object({
@@ -20,12 +20,12 @@ export function paymentRoutes(
   { pool, config }: { pool: Pool; config: Config },
 ) {
   app.get('/payments', async (request): Promise<PaymentPage> => {
-    const { shopId } = await requireMember(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'see_payments');
     return listPayments(pool, shopId, parse(listQuery, request.query));
   });
 
   app.get('/payments/:id', async (request): Promise<{ payment: Payment }> => {
-    const { shopId } = await requireMember(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'see_payments');
     const params = idParams.safeParse(request.params);
     const payment = params.success && (await findPayment(pool, shopId, params.data.id));
     // The same reply for another shop's payment, so nobody can learn that it exists.
@@ -34,7 +34,7 @@ export function paymentRoutes(
   });
 
   app.get('/balance', async (request): Promise<Balance> => {
-    const { shopId } = await requireOwner(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'see_balance');
     const [availableKobo, today] = await Promise.all([
       getShopBalance(pool, shopId),
       receivedToday(pool, shopId),

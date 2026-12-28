@@ -13,8 +13,11 @@ import { devRoutes } from './modules/dev/routes';
 import { LiveUpdates, liveRoutes } from './modules/payments/live';
 import { paymentRoutes } from './modules/payments/routes';
 import { webhookRoutes } from './modules/payments/webhooks';
+import { reportRoutes } from './modules/reports/routes';
 import { saleRoutes } from './modules/sales/routes';
 import { shopRoutes } from './modules/shops/routes';
+import { staffRoutes } from './modules/staff/routes';
+import { runEveningPayouts } from './modules/withdrawals/evening';
 import { withdrawalRoutes } from './modules/withdrawals/routes';
 import { Simulator } from './providers/simulator';
 
@@ -28,6 +31,8 @@ type Options = {
   /** The same for new withdrawals. */
   onWithdrawalSaved?: (id: string) => Promise<unknown>;
   sendCode?: SendCode;
+  /** Lets a test see every route, so none is forgotten. */
+  onRoute?: (method: string, url: string) => void;
   logger?: FastifyServerOptions['logger'];
 };
 
@@ -39,10 +44,16 @@ export function buildApp({
   onEventSaved = async () => {},
   onWithdrawalSaved = async () => {},
   sendCode = printCode,
+  onRoute,
   logger = false,
 }: Options) {
   const app = Fastify({ logger });
   handleErrors(app);
+  if (onRoute) {
+    app.addHook('onRoute', ({ method, url }) =>
+      [method].flat().forEach((one) => onRoute(one, url)),
+    );
+  }
   // Its webhooks take the real route, signature check and all.
   provider.deliver = ({ body, headers }) =>
     app.inject({ method: 'POST', url: '/webhooks/simulator', payload: body, headers });
@@ -71,14 +82,24 @@ export function buildApp({
 
   // Registered as a plugin, so it loads after the rate limiter it depends on.
   app.register(async (scope) => {
-    authRoutes(scope, { pool, config, sendCode });
+    authRoutes(scope, {
+      pool,
+      config,
+      sendCode,
+      onStaffJoined: (shopId) => live.announce(shopId, { type: 'staff.updated' }),
+    });
+    staffRoutes(scope, { pool, config, live });
+    reportRoutes(scope, { pool, config });
     shopRoutes(scope, { pool, config, provider });
     paymentRoutes(scope, { pool, config });
     saleRoutes(scope, { pool, config, live });
     withdrawalRoutes(scope, { pool, config, provider, onWithdrawalSaved });
     liveRoutes(scope, { config, live });
     if (isDevelopment(config)) {
-      devRoutes(scope, { simulator: provider });
+      devRoutes(scope, {
+        simulator: provider,
+        eveningPayouts: () => runEveningPayouts({ pool, config, log: app.log, onWithdrawalSaved }),
+      });
     }
   });
 

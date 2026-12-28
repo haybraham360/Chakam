@@ -16,7 +16,12 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: 'GET' | 'POST' | 'PUT'; body?: object; token?: string; key?: string };
+type Options = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: object;
+  token?: string;
+  key?: string;
+};
 
 /** One request. Throws ApiError if the server refused, or another error if it never answered. */
 export async function request(path: string, { method = 'GET', body, token, key }: Options = {}) {

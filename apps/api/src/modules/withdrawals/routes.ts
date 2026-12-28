@@ -1,4 +1,5 @@
 import {
+  eveningPayoutSchema,
   newBankAccountSchema,
   newWithdrawalSchema,
   type BankAccount,
@@ -15,8 +16,9 @@ import { readKey } from '../../db/idempotency';
 import { ApiError, parse } from '../../errors';
 import type { PayoutProvider } from '../../providers/types';
 import { checkPin } from '../auth/pin';
-import { requireOwner } from '../shops/members';
+import { requireAccess } from '../shops/members';
 import { saveBankAccount } from './bankAccounts';
+import { setEveningPayout } from './evening';
 import { createWithdrawal, findWithdrawal, listWithdrawals, withdrawalSetup } from './withdrawals';
 
 type Options = {
@@ -34,31 +36,42 @@ export function withdrawalRoutes(
   { pool, config, provider, onWithdrawalSaved }: Options,
 ) {
   app.put('/bank-account', async (request): Promise<{ bankAccount: BankAccount }> => {
-    const owner = await requireOwner(pool, config, request);
+    const owner = await requireAccess(pool, config, request, 'withdraw');
     const { pin, ...account } = parse(newBankAccountSchema, request.body);
     await checkPin(pool, config, owner.userId, pin);
     return { bankAccount: await saveBankAccount(pool, config, provider, owner, account) };
   });
 
+  app.put('/shops/current/evening-payout', async (request, reply) => {
+    const owner = await requireAccess(pool, config, request, 'withdraw');
+    const { on, pin } = parse(eveningPayoutSchema, request.body);
+    if (on) {
+      if (!pin) throw new ApiError(400, 'pin_needed', 'Enter your PIN to turn this on.');
+      await checkPin(pool, config, owner.userId, pin);
+    }
+    await setEveningPayout(pool, config, owner, on);
+    return reply.code(204).send();
+  });
+
   app.get('/withdrawals/setup', async (request): Promise<WithdrawalSetup> => {
-    const { shopId } = await requireOwner(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'withdraw');
     return withdrawalSetup(pool, config, shopId);
   });
 
   app.get('/withdrawals', async (request): Promise<{ withdrawals: Withdrawal[] }> => {
-    const { shopId } = await requireOwner(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'withdraw');
     return { withdrawals: await listWithdrawals(pool, shopId) };
   });
 
   app.get('/withdrawals/:id', async (request): Promise<{ withdrawal: Withdrawal }> => {
-    const { shopId } = await requireOwner(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'withdraw');
     const id = params.safeParse(request.params).data?.id;
     if (!id) throw new ApiError(404, 'not_found', 'We can’t find that withdrawal.');
     return { withdrawal: await findWithdrawal(drizzle(pool), shopId, id) };
   });
 
   app.post('/withdrawals', async (request, reply): Promise<{ withdrawal: Withdrawal }> => {
-    const owner = await requireOwner(pool, config, request);
+    const owner = await requireAccess(pool, config, request, 'withdraw');
     const key = readKey(request);
     const { pin, ...input } = parse(newWithdrawalSchema, request.body);
     await checkPin(pool, config, owner.userId, pin);

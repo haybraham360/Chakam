@@ -12,7 +12,7 @@ export function shopTools(api: TestApp) {
     return { token, refreshToken, id: shop.id as string, number: shop.account.number as string };
   }
 
-  /** Straight into the database. Step 10 builds invites. */
+  /** Straight into the database. staff.test.ts covers joining with an invite. */
   async function addStaff(shopId: string) {
     const { accessToken: token, user } = await api.signIn();
     await api.pool.query(

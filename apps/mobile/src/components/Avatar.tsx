@@ -14,7 +14,7 @@ function initials(name: string) {
 }
 
 /** The same name always gives the same colour, on every phone. */
-function colorFor(name: string) {
+export function colorFor(name: string) {
   let hash = 0;
   for (const letter of name.trim().toLowerCase()) {
     hash = (hash * 31 + (letter.codePointAt(0) ?? 0)) % 1_000_003;

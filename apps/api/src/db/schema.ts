@@ -26,6 +26,8 @@ export const users = pgTable('users', {
   pinHash: text('pin_hash'),
   pinTries: integer('pin_tries').notNull().default(0),
   pinLockedUntil: time('pin_locked_until'),
+  /** When their phone last connected or left. */
+  lastSeenAt: time('last_seen_at'),
   createdAt: createdAt(),
 });
 
@@ -104,6 +106,30 @@ export const memberships = pgTable(
   (table) => [unique('memberships_user_shop').on(table.userId, table.shopId)],
 );
 
+/** Someone joins by signing in with the invited number. */
+export const staffInvites = pgTable(
+  'staff_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    shopId: uuid('shop_id')
+      .notNull()
+      .references(() => shops.id),
+    name: text('name').notNull(),
+    phone: text('phone').notNull(),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    expiresAt: time('expires_at').notNull(),
+    acceptedAt: time('accepted_at'),
+    cancelledAt: time('cancelled_at'),
+  },
+  (table) => [
+    index('staff_invites_phone').on(table.phone),
+    index('staff_invites_shop').on(table.shopId),
+  ],
+);
+
 export const virtualAccounts = pgTable('virtual_accounts', {
   id: uuid('id').primaryKey().defaultRandom(),
   shopId: uuid('shop_id')
@@ -177,8 +203,17 @@ export const auditLog = pgTable(
         'payment_matched',
         'bank_account_changed',
         'withdrawal_requested',
+        'evening_payout_sent',
+        'evening_payout_on',
+        'evening_payout_off',
+        'staff_invited',
+        'invite_cancelled',
+        'staff_joined',
+        'staff_removed',
       ],
     }).notNull(),
+    /** The person or bank it was about, as they were called then. */
+    about: text('about'),
     /** What the action was about, when there is a sale. */
     saleId: uuid('sale_id').references(() => sales.id),
     amountKobo: bigint('amount_kobo', { mode: 'number' }),
@@ -217,9 +252,8 @@ export const withdrawals = pgTable(
     bankAccountId: uuid('bank_account_id')
       .notNull()
       .references(() => bankAccounts.id),
-    requestedBy: uuid('requested_by')
-      .notNull()
-      .references(() => users.id),
+    /** Empty for the evening payout. */
+    requestedBy: uuid('requested_by').references(() => users.id),
     amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
     /** Kept with it, because our fee may change later and this one must be given back exactly. */
     feeKobo: bigint('fee_kobo', { mode: 'number' }).notNull(),

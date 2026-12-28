@@ -47,6 +47,8 @@ export async function saveBankAccount(
       'This is a demo. Use a test number that starts with 000 000, never your real one.',
     );
   }
+  const bankName = BANKS.find(({ code }) => code === bankCode)?.name ?? bankCode;
+  const last4 = accountNumber.slice(-4);
   const [owner] = await drizzle(pool)
     .select({ name: users.name })
     .from(users)
@@ -65,15 +67,20 @@ export async function saveBankAccount(
       .insert(bankAccounts)
       .values({
         shopId,
-        bankName: BANKS.find(({ code }) => code === bankCode)?.name ?? bankCode,
+        bankName,
         // The provider keeps the full number. We only need its name for the account.
-        last4: accountNumber.slice(-4),
+        last4,
         recipientRef,
         readyAt: new Date(Date.now() + waitMs(config)),
       })
       .returning();
     if (!saved) throw new Error('The bank account was not saved');
-    await db.insert(auditLog).values({ shopId, userId, action: 'bank_account_changed' });
+    await db.insert(auditLog).values({
+      shopId,
+      userId,
+      action: 'bank_account_changed',
+      about: `${bankName}, ending ${last4}`,
+    });
     return toBankAccount(saved);
   });
 }

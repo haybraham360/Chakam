@@ -11,16 +11,19 @@ import type { Pool } from 'pg';
 import type { RawData, WebSocket } from 'ws';
 
 import type { Config } from '../../config';
-import { memberships, sessions } from '../../db/schema';
+import { memberships, sessions, users } from '../../db/schema';
 import { causeOf } from '../../errors';
+import type { Role } from '../../permissions';
 import { readToken } from '../auth/sessions';
 
 export type LiveOptions = { helloMs?: number };
 /** Tells a shop's phones that something changed. Call it only after the database has committed. */
 export type Announce = (shopId: string, message: LiveMessage) => Promise<void>;
 
-type Phone = { shopId: string; chainId: string };
-type Listener = Phone & { role: 'owner' | 'staff' };
+type Phone = { shopId: string; chainId: string; userId: string };
+type Listener = Phone & { role: Role };
+/** Staff do not see the balance or manage people, so they do not hear about these. */
+const ownersOnly = new Set<LiveMessage['type']>(['withdrawal.updated', 'staff.updated']);
 
 function send(socket: WebSocket, message: LiveMessage) {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
@@ -50,6 +53,24 @@ export class LiveUpdates {
     this.phones.delete(socket);
   }
 
+  connectedUsers(): Set<string> {
+    return new Set([...this.phones.values()].map(({ userId }) => userId));
+  }
+
+  /** Hangs up on someone at once. Their phone finds out it is signed out when it tries again. */
+  disconnect(userId: string) {
+    for (const [socket, phone] of this.phones) {
+      if (phone.userId === userId) socket.close(LIVE_SIGNED_OUT);
+    }
+  }
+
+  async saw(userId: string) {
+    await drizzle(this.pool)
+      .update(users)
+      .set({ lastSeenAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
   /** The shop this sign-in may listen to. Also finds nothing if they signed out or were removed. */
   async findShops(chainIds: string[]): Promise<Listener[]> {
     return drizzle(this.pool)
@@ -57,6 +78,7 @@ export class LiveUpdates {
         chainId: sessions.chainId,
         shopId: memberships.shopId,
         role: memberships.role,
+        userId: sessions.userId,
       })
       .from(sessions)
       .innerJoin(memberships, eq(memberships.userId, sessions.userId))
@@ -78,12 +100,10 @@ export class LiveUpdates {
     if (listening.length === 0) return;
     const found = await this.findShops(listening.map(([, { chainId }]) => chainId));
     const roles = new Map(found.filter((f) => f.shopId === shopId).map((f) => [f.chainId, f.role]));
-    // Staff do not see the balance, so they do not hear that money is leaving it either.
-    const ownersOnly = message.type === 'withdrawal.updated';
     for (const [socket, { chainId }] of listening) {
       const role = roles.get(chainId);
       if (!role) socket.close(LIVE_SIGNED_OUT);
-      else if (role === 'owner' || !ownersOnly) send(socket, message);
+      else if (role === 'owner' || !ownersOnly.has(message.type)) send(socket, message);
     }
   };
 }
@@ -108,7 +128,15 @@ export function liveRoutes(app: FastifyInstance, { config, live }: Options) {
     }, LIVE_PING_SECONDS * 1000);
 
     socket.on('error', (error) => request.log.warn({ err: error }, 'Live connection failed'));
+    let userId: string | undefined;
+    const saw = () => {
+      if (!userId) return;
+      live
+        .saw(userId)
+        .catch((error) => request.log.warn({ err: causeOf(error) }, 'Last seen was not saved'));
+    };
     socket.on('close', () => {
+      saw();
       clearTimeout(tooSlow);
       clearInterval(pings);
       live.remove(socket);
@@ -124,6 +152,8 @@ export function liveRoutes(app: FastifyInstance, { config, live }: Options) {
         if (!phone) return signedOut();
         if (socket.readyState !== socket.OPEN) return;
         live.add(socket, phone);
+        userId = phone.userId;
+        saw();
         send(socket, { type: 'ready' });
       } catch (error) {
         // Our fault, not theirs. The phone will connect again.

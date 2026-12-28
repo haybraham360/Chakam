@@ -1,11 +1,14 @@
 import {
+  activitySchema,
   balanceSchema,
   bankAccountReplySchema,
   currentShopSchema,
+  dailyReportSchema,
   openSalesSchema,
   paymentPageSchema,
   paymentReplySchema,
   saleReplySchema,
+  staffListSchema,
   withdrawalReplySchema,
   withdrawalSetupSchema,
   withdrawalsSchema,
@@ -188,4 +191,61 @@ export async function createWithdrawal(
   queryClient.setQueryData(withdrawalKey(withdrawal.id), withdrawal);
   void refreshMoney();
   return withdrawal;
+}
+
+export async function setEveningPayout(body: { on: boolean; pin?: string }) {
+  await authedRequest('/shops/current/evening-payout', { method: 'PUT', body });
+  queryClient.setQueryData<WithdrawalSetup>(
+    [moneyKey, 'withdrawal-setup'],
+    (setup) => setup && { ...setup, eveningPayout: body.on },
+  );
+  void refreshMoney();
+}
+
+/** Development only: does now what the server does at 8:00 PM. */
+export async function runEveningPayouts() {
+  await request('/dev/evening-payouts', { method: 'POST', body: {} });
+  void refreshMoney();
+}
+
+// ---- Staff and reports
+
+export function useStaff() {
+  return useQuery({
+    queryKey: [moneyKey, 'staff'],
+    queryFn: async () => staffListSchema.parse(await get('/staff')),
+    // "Active now" changes without telling anyone.
+    refetchInterval: 15_000,
+  });
+}
+
+async function changeStaff(method: 'POST' | 'DELETE', path: string, body?: object) {
+  try {
+    await authedRequest(path, { method, body });
+  } finally {
+    // Waits, so nobody sees the old list and thinks nothing happened.
+    await queryClient.invalidateQueries({ queryKey: [moneyKey, 'staff'] });
+  }
+}
+
+export const inviteStaff = (body: { name: string; phone: string }) =>
+  changeStaff('POST', '/staff/invites', body);
+export const cancelInvite = (id: string) => changeStaff('DELETE', `/staff/invites/${id}`);
+export const removeStaff = (id: string) => changeStaff('DELETE', `/staff/${id}`);
+
+export function useReport(day: string) {
+  return useQuery({
+    queryKey: [moneyKey, 'report', day],
+    queryFn: async () => dailyReportSchema.parse(await get(`/reports/daily?date=${day}`)),
+  });
+}
+
+export function useActivity() {
+  return useInfiniteQuery({
+    queryKey: [moneyKey, 'activity'],
+    queryFn: async ({ pageParam }) =>
+      activitySchema.parse(await get(`/activity${pageParam ? `?cursor=${pageParam}` : ''}`)),
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
 }

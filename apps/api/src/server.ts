@@ -25,6 +25,7 @@ pool.on('error', (error) => app.log.error(error, 'Idle database connection faile
 
 const jobs = await startJobs({
   pool,
+  config,
   providers: { simulator: provider },
   accounts: provider,
   payouts: provider,

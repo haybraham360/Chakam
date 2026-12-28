@@ -20,6 +20,7 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
   const { pool, drop } = await createTestDatabase();
   const codes: { phone: string; code: string }[] = [];
   const logs: string[] = [];
+  const routes: string[] = [];
   const config = testConfig(env);
   const simulator = new Simulator(pool, config.SIMULATOR_WEBHOOK_SECRET);
   let eventSaved: (eventId: string) => Promise<unknown> = async () => {};
@@ -32,12 +33,13 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
     config,
     onEventSaved: (eventId) => eventSaved(eventId),
     onWithdrawalSaved: (id) => withdrawalSaved(id),
+    onRoute: (method, url) => void routes.push(`${method} ${url}`),
     sendCode: (phone, code) => void codes.push({ phone, code }),
     logger: { level: 'trace', stream: { write: (line: string) => void logs.push(line) } },
   });
 
   async function call(
-    method: 'POST' | 'PUT' | 'GET',
+    method: 'POST' | 'PUT' | 'GET' | 'DELETE',
     url: string,
     body?: object,
     { token, ip = '10.0.0.1', key }: { token?: string; ip?: string; key?: string } = {},
@@ -76,6 +78,8 @@ export async function createTestApp(env?: Record<string, string>, liveOptions?: 
   return {
     app,
     pool,
+    config,
+    routes,
     simulator,
     live,
     providers: { simulator },

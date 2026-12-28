@@ -23,7 +23,16 @@ const simulatorBody = z.object({
 });
 
 /** For breaking things on purpose. Never loaded in production or on the public demo. */
-export function devRoutes(app: FastifyInstance, { simulator }: { simulator: Simulator }) {
+export function devRoutes(
+  app: FastifyInstance,
+  { simulator, eveningPayouts }: { simulator: Simulator; eveningPayouts: () => Promise<void> },
+) {
+  /** Does what the job does at 8:00 PM. */
+  app.post('/dev/evening-payouts', async (_request, reply) => {
+    await eveningPayouts();
+    return reply.code(204).send();
+  });
+
   app.post('/dev/simulator', async (request, reply) => {
     const { available, payouts } = parse(simulatorBody, request.body);
     simulator.available = available ?? simulator.available;

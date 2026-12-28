@@ -172,6 +172,7 @@ describe('when the provider is down halfway', () => {
     api.simulator.available = true;
     const jobs = await startJobs({
       pool: api.pool,
+      config: api.config,
       providers: api.providers,
       accounts: api.simulator,
       payouts: api.simulator,

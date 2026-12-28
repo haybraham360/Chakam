@@ -84,7 +84,14 @@ export default function RootLayout() {
             <Stack.Screen name="withdraw/approve" />
             <Stack.Screen name="withdraw/[id]" />
             <Stack.Screen name="bank-account" />
-            <Stack.Screen name="soon" />
+            <Stack.Screen name="report" />
+            <Stack.Screen name="staff" />
+            <Stack.Screen name="invite-staff" />
+            <Stack.Screen name="activity" />
+            <Stack.Screen name="security" />
+            <Stack.Screen name="change-pin" />
+            <Stack.Screen name="evening-payout" />
+            <Stack.Screen name="shop-info" />
             <Stack.Screen name="shop-details" />
             <Stack.Screen name="account-number" />
           </Stack.Protected>

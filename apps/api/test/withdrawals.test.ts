@@ -454,6 +454,7 @@ it('goes all the way through the real jobs and webhooks', async () => {
   api.simulator.payoutMs = 100;
   const jobs = await startJobs({
     pool: api.pool,
+    config: api.config,
     providers: api.providers,
     accounts: api.simulator,
     payouts: api.simulator,

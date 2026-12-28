@@ -8,7 +8,7 @@ import type { Config } from '../../config';
 import { readKey } from '../../db/idempotency';
 import { ApiError, parse } from '../../errors';
 import type { LiveUpdates } from '../payments/live';
-import { requireMember } from '../shops/members';
+import { requireAccess } from '../shops/members';
 import { closeSale, findSale, listOpenSales, matchPayment, startSale } from './sales';
 
 type Options = { pool: Pool; config: Config; live: LiveUpdates };
@@ -33,7 +33,7 @@ export function saleRoutes(app: FastifyInstance, { pool, config, live }: Options
   }
 
   app.post('/sales', async (request, reply) => {
-    const member = await requireMember(pool, config, request);
+    const member = await requireAccess(pool, config, request, 'sell');
     const input = parse(newSaleSchema, request.body);
     const sale = await startSale(pool, member, readKey(request), input);
     reply.code(201);
@@ -41,29 +41,29 @@ export function saleRoutes(app: FastifyInstance, { pool, config, live }: Options
   });
 
   app.get('/sales', async (request) => {
-    const { shopId } = await requireMember(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'sell');
     return { sales: await listOpenSales(pool, shopId) };
   });
 
   app.get('/sales/:id', async (request) => {
-    const { shopId } = await requireMember(pool, config, request);
+    const { shopId } = await requireAccess(pool, config, request, 'sell');
     return { sale: await findSale(drizzle(pool), shopId, readId(request)) };
   });
 
   app.post('/sales/:id/cancel', async (request) => {
-    const member = await requireMember(pool, config, request);
+    const member = await requireAccess(pool, config, request, 'sell');
     const sale = await closeSale(pool, member, readId(request), 'cancelled');
     return tellPhones(request, member.shopId, sale);
   });
 
   app.post('/sales/:id/accept-part', async (request) => {
-    const member = await requireMember(pool, config, request);
+    const member = await requireAccess(pool, config, request, 'sell');
     const sale = await closeSale(pool, member, readId(request), 'accepted_short');
     return tellPhones(request, member.shopId, sale);
   });
 
   app.post('/payments/:id/match', async (request) => {
-    const member = await requireMember(pool, config, request);
+    const member = await requireAccess(pool, config, request, 'sell');
     const { saleId } = parse(z.object({ saleId: z.uuid() }), request.body);
     const sale = await matchPayment(pool, member, { paymentId: readId(request), saleId });
     return tellPhones(request, member.shopId, sale);

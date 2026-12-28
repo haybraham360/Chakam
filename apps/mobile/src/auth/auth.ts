@@ -110,7 +110,7 @@ export async function renewAccessToken(refused: string | undefined) {
 
 export async function authedRequest(
   path: string,
-  options: { method: 'GET' | 'POST' | 'PUT'; body?: object; key?: string },
+  options: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: object; key?: string },
 ) {
   const token = getAccessToken();
   try {
@@ -141,8 +141,16 @@ export function finishPinSetup(biometrics: boolean) {
   return update({ biometrics }, 'unlocked');
 }
 
+export const checkPin = (pin: string) =>
+  authedRequest('/me/pin/check', { method: 'POST', body: { pin } });
+
+export const changePin = (currentPin: string, pin: string) =>
+  authedRequest('/me/pin', { method: 'PUT', body: { currentPin, pin } });
+
+export const setBiometrics = (biometrics: boolean) => update({ biometrics });
+
 export async function unlockWithPin(pin: string) {
-  await authedRequest('/me/pin/check', { method: 'POST', body: { pin } });
+  await checkPin(pin);
   await update({}, 'unlocked');
 }
 

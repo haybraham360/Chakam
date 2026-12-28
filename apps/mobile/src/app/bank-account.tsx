@@ -5,10 +5,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { messageFor } from '@/api';
 import { AppText } from '@/components/AppText';
+import { AskPin } from '@/components/AskPin';
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
-import { ErrorText } from '@/components/ErrorText';
-import { Keypad, PinDots } from '@/components/Keypad';
 import { Screen } from '@/components/Screen';
 import { TextField } from '@/components/TextField';
 import { saveBankAccount } from '@/queries';
@@ -23,7 +22,6 @@ export default function BankAccountPage() {
   const [number, setNumber] = useState('000 000 4321');
   const [error, setError] = useState<string>();
   const [approving, setApproving] = useState(false);
-  const [pin, setPin] = useState('');
 
   function next() {
     const digits = number.replace(/\s/g, '');
@@ -35,45 +33,24 @@ export default function BankAccountPage() {
     setApproving(true);
   }
 
-  async function save() {
-    setError(undefined);
+  async function save(pin: string) {
     try {
       await saveBankAccount({ bankCode: bank.code, accountNumber: number, pin });
       router.back();
     } catch (problem) {
-      setPin('');
-      setError(messageFor(problem));
+      return messageFor(problem);
     }
   }
 
   if (approving) {
     return (
-      <Screen
-        footer={
-          <View style={styles.footer}>
-            <Keypad
-              onDigits={(digit) => {
-                setError(undefined);
-                setPin((current) => (current + digit).slice(0, 4));
-              }}
-              onDelete={() => setPin((current) => current.slice(0, -1))}
-            />
-            <Button title="Save bank account" disabled={pin.length < 4} onPress={save} />
-          </View>
-        }
-      >
-        <BackButton onPress={() => setApproving(false)} />
-        <AppText variant="title" style={styles.title}>
-          Enter your PIN
-        </AppText>
-        <AppText tone="muted">
-          Withdrawals will go to {bank.name}, ending {number.replace(/\s/g, '').slice(-4)}.
-        </AppText>
-        <View style={styles.pin}>
-          <PinDots filled={pin.length} />
-          {error && <ErrorText>{error}</ErrorText>}
-        </View>
-      </Screen>
+      <AskPin
+        title="Enter your PIN"
+        message={`Withdrawals will go to ${bank.name}, ending ${number.replace(/\s/g, '').slice(-4)}.`}
+        button="Save bank account"
+        onBack={() => setApproving(false)}
+        onPin={save}
+      />
     );
   }
 
@@ -133,6 +110,4 @@ const styles = StyleSheet.create({
   },
   selected: { backgroundColor: color.yellow },
   bankName: { fontFamily: font.semibold, fontSize: 15, lineHeight: 21 },
-  pin: { flexGrow: 1, justifyContent: 'center', gap: 18, paddingVertical: space.xl },
-  footer: { gap: 10 },
 });
