@@ -15,7 +15,7 @@
   "redirects": [
     {
       "source": "/android",
-      "destination": "https://expo.dev/artifacts/eas/f3Hnfx7Ei8gO_QOSFd4tUarmm7j8vAoIT8dNRbedZ78.apk",
+      "destination": "https://github.com/haybraham360/Chakam/releases/download/android-demo-1/chakam-demo.apk",
       "permanent": false
     }
   ],

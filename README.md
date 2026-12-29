@@ -96,13 +96,13 @@ A ₦5,000 transfer, step by step:
 3. Only after that has committed are the phones told that something changed.
 4. The phones ask the API what is true, and the screen turns green.
 
-| Folder                                 | What is in it                                             |
-| -------------------------------------- | --------------------------------------------------------- |
-| [apps/mobile](apps/mobile)             | The app for owners and staff, on phones and the web       |
-| [apps/api](apps/api)                   | The API, the jobs, the ledger and the simulated provider  |
-| [apps/admin](apps/admin)               | The web page for reconciliation and suspicious payments   |
-| [packages/shared](packages/shared/src) | Types, money and rules used by all three                  |
-| [design](design), [steps](steps)       | The screens it was built from, and the plan, step by step |
+| Folder                                 | What is in it                                            |
+| -------------------------------------- | -------------------------------------------------------- |
+| [apps/mobile](apps/mobile)             | The app for owners and staff, on phones and the web      |
+| [apps/api](apps/api)                   | The API, the jobs, the ledger and the simulated provider |
+| [apps/admin](apps/admin)               | The web page for reconciliation and suspicious payments  |
+| [packages/shared](packages/shared/src) | Types, money and rules used by all three                 |
+| [design](design)                       | The screens it was built from                            |
 
 ## Five decisions, and why
 
