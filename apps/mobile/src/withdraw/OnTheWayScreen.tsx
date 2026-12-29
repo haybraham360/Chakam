@@ -34,7 +34,8 @@ export function OnTheWayScreen({
       footer={
         <>
           <Button title="Done" onPress={onLeave} />
-          {hasDemoTools && !arrivedAt && (
+          {/* Before it is sent, the bank has nothing to reject. */}
+          {hasDemoTools && sentAt && !arrivedAt && (
             <Button
               title="Demo: bank rejects it"
               variant="text"

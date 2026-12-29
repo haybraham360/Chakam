@@ -19,12 +19,17 @@ export default defineRailway(() => {
   };
   const secret = () => ({ generator: '${{secret(48)}}', isSealed: true });
 
-  const db = postgres('postgres');
+  // Amsterdam, for both, so the API is right beside its database.
+  const region = 'europe-west4-drams3a';
+
+  // Railway's short name for the same place. The long one would make it plan a move.
+  const db = postgres('postgres', { region: 'ams' });
 
   const api = service('api', {
     source,
     build,
     healthcheck: '/health',
+    regions: { [region]: 1 },
     deploy: { restartPolicyType: 'ALWAYS' },
     env: {
       NODE_ENV: 'production',
@@ -49,6 +54,7 @@ export default defineRailway(() => {
     source,
     build,
     start: 'node --import tsx src/migrate.ts',
+    regions: { [region]: 1 },
     deploy: { restartPolicyType: 'ON_FAILURE', restartPolicyMaxRetries: 10 },
     env: {
       DATABASE_URL: api.env.DATABASE_URL,

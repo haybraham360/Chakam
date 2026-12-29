@@ -19,6 +19,7 @@
       },
       "env": {
         "EXPO_PUBLIC_DEMO": "true",
+        "EXPO_PUBLIC_API_URL": "https://api-production-04ae2d14.up.railway.app",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     }
