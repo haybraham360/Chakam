@@ -10,6 +10,7 @@
     "packages/*"
   ],
   "scripts": {
+    "setup": "node scripts/makeEnv.mjs && npm install && npm run db:up && npm run db:migrate",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "npm run migrate -w @chakam/api",
