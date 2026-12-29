@@ -81,9 +81,9 @@ export function buildApp({
     });
   app.addHook('onClose', async () => provider.stop());
 
-  // Only browsers on this computer. Phones do not use CORS.
+  // Only browsers on this computer, and the web version. Phones do not use CORS.
   app.register(cors, {
-    origin: /^http:\/\/localhost:\d+$/,
+    origin: [/^http:\/\/localhost:\d+$/, ...(config.WEB_APP ? [config.WEB_APP] : [])],
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
   });
   // Off by default. Routes that need a limit set their own.

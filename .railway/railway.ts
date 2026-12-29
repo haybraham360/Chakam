@@ -35,6 +35,7 @@ export default defineRailway(() => {
       NODE_ENV: 'production',
       DEMO_MODE: 'true',
       ON_RAILWAY: 'true',
+      WEB_APP: 'https://chakam-demo.vercel.app',
       // Letters and digits only, because it goes into an address below.
       API_DB_PASSWORD: {
         generator:

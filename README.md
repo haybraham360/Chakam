@@ -1,31 +1,78 @@
+<img src="docs/icon.png" alt="" width="88">
+
 # Chakam
 
-**Test money only.** Chakam tells the person at a shop's counter when a bank transfer has really landed, without calling the owner and without showing them the owner's balance.
+[![CI](https://github.com/haybraham360/Chakam/actions/workflows/ci.yml/badge.svg)](https://github.com/haybraham360/Chakam/actions/workflows/ci.yml)
 
-React Native (Expo), Node, PostgreSQL and TypeScript.
+**Has the money really landed?** Chakam tells the person at a shop's counter, in seconds.
 
-|                 |                                                                                                                                                          |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Android app** | [Install the demo](https://expo.dev/accounts/haybee777/projects/chakam/builds/e02ce980-d2b2-4328-9f53-ba2995b2ee66). It talks to an API that runs online |
-| **iPhone**      | Apple only allows shared test builds from a paid developer account, so watch the video                                                                   |
-| **Video**       | Two minutes. Not recorded yet                                                                                                                            |
+### [▶ Open the app in your browser](https://chakam-demo.vercel.app)
 
-**Demo logins.** On the phone number screen, tap one of the two buttons. No text message is sent.
+### [⬇ Download it for Android](https://chakam-demo.vercel.app/android)
 
-| Login | Button            | Number        | Code   | PIN  |
-| ----- | ----------------- | ------------- | ------ | ---- |
-| Owner | Be the shop owner | 0800 000 0001 | 000000 | 2580 |
-| Staff | Be the staff      | 0800 000 0002 | 000000 | 2580 |
+It is a demo, and **all the money is pretend**. No sign-up, no card, no real phone number. The Android file is 118 MB and is not from the Play Store, so your phone will ask you to allow the install. On an iPhone, use the browser version.
 
-Everyone shares one demo shop, and it starts again at 3:00 AM Lagos time. To see a payment land, sign in as staff, start a sale, and tap **Demo: customer pays**. Two phones, one with each login, show it best.
+![Four screens. Pick who you are, the staff wait for the money, the screen turns green, and the owner sees it too.](docs/screens.png)
 
-## The problem
+## What is it?
 
-In many Nigerian shops, customers pay by bank transfer. The bank alert goes to the owner's phone, but the owner is often not the person selling. So the sales girl calls the owner, or trusts a screenshot that may be fake, while the customer waits.
+Imagine a small shop in Lagos. A customer buys rice and says, "I've sent the ₦5,000." Has it arrived?
 
-Chakam gives the shop its own account number. When money lands there, every phone in the shop hears about it within seconds. Staff see payments and which sale each one was for. Only the owner sees the balance, withdraws, or changes the bank account, and the server enforces that, not the app.
+The bank alert goes to the **owner's** phone, but the owner is at home. The **sales girl** at the counter cannot see it. So she calls the owner, or trusts a screenshot that could be fake, while the queue grows.
 
-It cannot see money sent straight to the owner's personal account.
+With Chakam:
+
+1. The shop gets its own account number for customers to pay into.
+2. The sales girl types ₦5,000 and shows the customer the number. Her screen is **yellow**: _don't hand over the goods yet_.
+3. The money lands. Her screen turns **green**: _you can hand over the goods_.
+4. The owner's phone shows it too, wherever they are.
+
+She never sees how much money the shop has. Only the owner can see that, or take money out.
+
+## Try it in two minutes
+
+Open [the app](https://chakam-demo.vercel.app) in **two browser tabs**, side by side.
+
+| Do this                                                           | See this                           |
+| ----------------------------------------------------------------- | ---------------------------------- |
+| **Tab 1:** tap **Set up my shop**, then **Be the staff**          | The code fills itself in           |
+| Enter the PIN **2580**                                            | The counter                        |
+| **Tab 2:** do the same, but tap **Be the shop owner**             | The owner's home, with the balance |
+| **Tab 1:** tap **New sale**, type 5000, tap **Wait for payment**  | A yellow screen                    |
+| Tap **Demo: customer pays**                                       | It turns green, and tab 2 changes  |
+| **Tab 2:** tap **Withdraw** and send some money to the bank       | The money is on its way            |
+| Tap **Demo: bank rejects it**, which appears after a second or so | The money comes back, fee and all  |
+
+The buttons that start with **Demo** play the customer and the bank, because no real ones are connected. Everyone shares one shop, so you may see someone else's sales. It starts again every night at 3:00 AM Lagos time.
+
+## What it can do
+
+- **Confirm payments live** on every phone in the shop
+- **Match each payment to its sale**, and ask when two sales look the same
+- **Handle part payments**, when a customer sends too little
+- **Withdraw** to the owner's bank, and give the money back if the bank says no
+- **Add staff**, who can sell but cannot see the balance or withdraw
+- **Show a daily report**, and share receipts
+- **Keep working on bad internet**: it shows the last payments it saw, and says so
+- **Check itself every night**: an admin page lists any payment that went missing
+
+It cannot see money sent straight to the owner's personal account. It only knows about its own account number.
+
+---
+
+# For engineers
+
+React Native (Expo) for phones and the web, Node (Fastify), PostgreSQL and TypeScript. The app is on Vercel, and the API and database are on Railway.
+
+**New to this?** Five words used below:
+
+| Word            | What it means                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| **API**         | The program on our server that the app talks to. It decides what is true, not the phone       |
+| **Webhook**     | A message another company's computer sends to ours, such as "₦5,000 has arrived"              |
+| **Ledger**      | The book where every movement of money is written down, and never rubbed out                  |
+| **Idempotency** | Asking twice does it once. Like a lift button: pressing it again does not bring a second lift |
+| **Transaction** | In a database, a group of changes that all happen or none do. There is never half a payment   |
 
 ## How it fits together
 
@@ -51,7 +98,7 @@ A ₦5,000 transfer, step by step:
 
 | Folder                                 | What is in it                                             |
 | -------------------------------------- | --------------------------------------------------------- |
-| [apps/mobile](apps/mobile)             | The app for owners and staff                              |
+| [apps/mobile](apps/mobile)             | The app for owners and staff, on phones and the web       |
 | [apps/api](apps/api)                   | The API, the jobs, the ledger and the simulated provider  |
 | [apps/admin](apps/admin)               | The web page for reconciliation and suspicious payments   |
 | [packages/shared](packages/shared/src) | Types, money and rules used by all three                  |
@@ -127,7 +174,7 @@ npm run lint
 npm test
 ```
 
-There are 520 tests, and 479 of them run the API's code, most against a real PostgreSQL. They cover repeated webhooks, two people acting on one payment, and withdrawals with no answer. GitHub runs them on every push.
+There are 521 tests, and 480 of them run the API's code, most against a real PostgreSQL. They cover repeated webhooks, two people acting on one payment, and withdrawals with no answer. GitHub runs them on every push.
 
 Four more tests use the app the way a person would, on a virtual Android phone. They need [Maestro](https://docs.maestro.dev), Android Studio, a virtual phone called `chakam_test` with Expo Go on it, and the API and Expo running. They are in [apps/mobile/maestro/](apps/mobile/maestro/).
 
@@ -142,7 +189,7 @@ npm run test:app -- 2-get-paid.yaml  # just one
 - **Identity checks.** Only three made-up BVNs are accepted. Anything else is refused, so nobody can enter a real one.
 - **Text messages.** None are sent. In development the code is filled in, and in the demo it is always `000000`.
 
-There are no push notifications either. Phones update live while the app is open.
+There are no push notifications either. Phones update live while the app is open. The two-minute video is not recorded yet.
 
 Chakam has never held real money and has no real users.
 

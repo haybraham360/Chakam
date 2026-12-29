@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/secureStore';
 
 /**
  * The sale this phone is waiting on. If the app closes or locks while a customer is paying, opening

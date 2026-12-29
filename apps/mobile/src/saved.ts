@@ -7,7 +7,7 @@ import {
 } from '@chakam/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { aesDecryptAsync, aesEncryptAsync, AESEncryptionKey, AESSealedData } from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/secureStore';
 
 import { balanceKey, paymentsKey, queryClient, shopKey } from '@/queries';
 

@@ -28,6 +28,8 @@ const schema = z
     SENTRY_DSN: optional,
     /** The built admin page, when the API serves it. */
     ADMIN_PAGE: optional,
+    /** The web version of the app, which is on another address. Only it may call from a browser. */
+    WEB_APP: optional,
     WITHDRAWAL_FEE_KOBO: z.coerce.number().int().nonnegative().default(2500),
     // The public demo. Only the two numbers in packages/shared/src/demo.ts can sign in.
     DEMO_MODE: z

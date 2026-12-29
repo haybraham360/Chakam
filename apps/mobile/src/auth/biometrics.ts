@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 /** Is a fingerprint or face set up, and can this build use it? */
 export async function canUseBiometrics() {
+  if (Platform.OS === 'web') return false;
   // Expo Go cannot use Face ID on iPhone. A development build can.
   const expoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
   if (Platform.OS === 'ios' && expoGo) return false;

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { restoreSession, useAuth } from '@/auth/auth';
 import { useAppLock } from '@/auth/useAppLock';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
+import { WebFrame } from '@/components/WebFrame';
 import { useHiddenInAppSwitcher } from '@/privacy';
 import { queryClient } from '@/queries';
 import { keepSaved, loadSaved, wipeSaved } from '@/saved';
@@ -69,49 +70,51 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="light" />
-      {ready && (
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
-        >
-          <Stack.Protected guard={status === 'signedOut'} redirectTo={start}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="phone" />
-          </Stack.Protected>
-          <Stack.Protected guard={status === 'needsPin'} redirectTo={start}>
-            <Stack.Screen name="create-pin" />
-          </Stack.Protected>
-          <Stack.Protected guard={status === 'locked'} redirectTo={start}>
-            <Stack.Screen name="unlock" />
-          </Stack.Protected>
-          <Stack.Protected guard={status === 'unlocked'} redirectTo={start}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="new-sale" />
-            <Stack.Screen name="sale/[id]" />
-            <Stack.Screen name="match/[id]" />
-            <Stack.Screen name="payment/[id]" />
-            <Stack.Screen name="withdraw/index" />
-            <Stack.Screen name="withdraw/approve" />
-            <Stack.Screen name="withdraw/[id]" />
-            <Stack.Screen name="bank-account" />
-            <Stack.Screen name="report" />
-            <Stack.Screen name="staff" />
-            <Stack.Screen name="invite-staff" />
-            <Stack.Screen name="activity" />
-            <Stack.Screen name="security" />
-            <Stack.Screen name="change-pin" />
-            <Stack.Screen name="evening-payout" />
-            <Stack.Screen name="shop-info" />
-            <Stack.Screen name="shop-details" />
-            <Stack.Screen name="account-number" />
-          </Stack.Protected>
-          <Stack.Protected guard={__DEV__}>
-            <Stack.Screen name="kit" />
-          </Stack.Protected>
-        </Stack>
-      )}
-      {/* On top of the app. If the fonts are slow, it stays on the finished logo. */}
-      {!(ready && played) && <AnimatedSplash onDone={finish} />}
+      <WebFrame>
+        <StatusBar style="light" />
+        {ready && (
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
+          >
+            <Stack.Protected guard={status === 'signedOut'} redirectTo={start}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="phone" />
+            </Stack.Protected>
+            <Stack.Protected guard={status === 'needsPin'} redirectTo={start}>
+              <Stack.Screen name="create-pin" />
+            </Stack.Protected>
+            <Stack.Protected guard={status === 'locked'} redirectTo={start}>
+              <Stack.Screen name="unlock" />
+            </Stack.Protected>
+            <Stack.Protected guard={status === 'unlocked'} redirectTo={start}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="new-sale" />
+              <Stack.Screen name="sale/[id]" />
+              <Stack.Screen name="match/[id]" />
+              <Stack.Screen name="payment/[id]" />
+              <Stack.Screen name="withdraw/index" />
+              <Stack.Screen name="withdraw/approve" />
+              <Stack.Screen name="withdraw/[id]" />
+              <Stack.Screen name="bank-account" />
+              <Stack.Screen name="report" />
+              <Stack.Screen name="staff" />
+              <Stack.Screen name="invite-staff" />
+              <Stack.Screen name="activity" />
+              <Stack.Screen name="security" />
+              <Stack.Screen name="change-pin" />
+              <Stack.Screen name="evening-payout" />
+              <Stack.Screen name="shop-info" />
+              <Stack.Screen name="shop-details" />
+              <Stack.Screen name="account-number" />
+            </Stack.Protected>
+            <Stack.Protected guard={__DEV__}>
+              <Stack.Screen name="kit" />
+            </Stack.Protected>
+          </Stack>
+        )}
+        {/* On top of the app. If the fonts are slow, it stays on the finished logo. */}
+        {!(ready && played) && <AnimatedSplash onDone={finish} />}
+      </WebFrame>
     </QueryClientProvider>
   );
 }

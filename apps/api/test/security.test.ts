@@ -97,6 +97,24 @@ describe('HTTPS', () => {
   });
 });
 
+describe('browsers', () => {
+  it('may call from the web version of the app, and from no other website', async () => {
+    const web = 'https://chakam-demo.example';
+    const live = await createTestApp({ WEB_APP: web });
+    try {
+      const allowed = async (origin: string) =>
+        (await live.app.inject({ url: '/health', headers: { origin } })).headers[
+          'access-control-allow-origin'
+        ];
+      expect(await allowed(web)).toBe(web);
+      expect(await allowed('https://evil.example')).toBeUndefined();
+      expect(await allowed(`${web}.evil.example`)).toBeUndefined();
+    } finally {
+      await live.close();
+    }
+  });
+});
+
 describe('limits', () => {
   it('stops one phone asking for withdrawals without end, and nobody else', async () => {
     const other = await tools.openShop('Bola Fabrics');

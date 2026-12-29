@@ -1,5 +1,5 @@
 import type { Tokens } from '@chakam/shared';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '@/secureStore';
 
 /** What this phone remembers. The PIN is never here. */
 export type SavedSession = Tokens & { phone: string; hasPin: boolean; biometrics: boolean };
